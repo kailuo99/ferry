@@ -1,0 +1,524 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		FE262711FCAC5042B2EC208F = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Sources/Recovery;
+			sourceTree = "<group>";
+		};
+		F6A90841729358278C3C1A62 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Vendor/NTFSCheck/libntfs;
+			sourceTree = "<group>";
+		};
+		022FA6EDEC9D59D39B647780 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Vendor/NTFSCheck/src;
+			sourceTree = "<group>";
+		};
+		18016B7F3AD55822A99C97DB = {
+			isa = PBXFileReference;
+			explicitFileType = "compiled.mach-o.executable";
+			path = FerryCheck;
+			sourceTree = BUILT_PRODUCTS_DIR;
+			includeInIndex = 0;
+		};
+		67BC32DF92165385998ADCBE = {
+			isa = PBXBuildFile;
+			fileRef = 18016B7F3AD55822A99C97DB;
+			settings = { ATTRIBUTES = (CodeSignOnCopy, ); };
+		};
+		BE50545E7E5D5F17ABCA4492 = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (67BC32DF92165385998ADCBE, );
+			runOnlyForDeploymentPostprocessing = 0;
+			dstPath = "Contents/Helpers";
+			dstSubfolderSpec = 1;
+			name = "Embed Image Checker";
+		};
+		275F32FDB7AD5A3381449974 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3EA15CE14FBB5070B475051E = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FE39D4EA0C90565890FCE5BD = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 45B17F9278144251ED0F4E6E;
+			proxyType = 1;
+			remoteGlobalIDString = 6F51F49028D45B8BB517D71D;
+			remoteInfo = FerryCheck;
+		};
+		E6F97D192C2858FF8DBEB0B5 = {
+			isa = PBXTargetDependency;
+			target = 6F51F49028D45B8BB517D71D;
+			targetProxy = FE39D4EA0C90565890FCE5BD;
+		};
+		389A3824CBE95F48A35B2572 = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = org.example.ferry.checker;
+				HEADER_SEARCH_PATHS = ("$(SRCROOT)/Vendor/NTFSCheck", "$(SRCROOT)/Vendor/NTFSCheck/include", "$(SRCROOT)/Vendor/NTFSCheck/src", );
+				GCC_PREPROCESSOR_DEFINITIONS = ("_FILE_OFFSET_BITS=64", "HAVE_CONFIG_H=1", );
+				CLANG_ENABLE_MODULES = NO;
+				USE_HEADERMAP = NO;
+				OTHER_LDFLAGS = ("-framework", CoreFoundation, );
+				OTHER_CFLAGS = ("-fno-strict-aliasing", "-fwrapv", "-fmacro-prefix-map=$(SRCROOT)=.", );
+				SKIP_INSTALL = YES;
+			};
+		};
+		784B3644BCB150BCA57BC702 = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = org.example.ferry.checker;
+				HEADER_SEARCH_PATHS = ("$(SRCROOT)/Vendor/NTFSCheck", "$(SRCROOT)/Vendor/NTFSCheck/include", "$(SRCROOT)/Vendor/NTFSCheck/src", );
+				GCC_PREPROCESSOR_DEFINITIONS = ("_FILE_OFFSET_BITS=64", "HAVE_CONFIG_H=1", );
+				CLANG_ENABLE_MODULES = NO;
+				USE_HEADERMAP = NO;
+				OTHER_LDFLAGS = ("-framework", CoreFoundation, );
+				OTHER_CFLAGS = ("-fno-strict-aliasing", "-fwrapv", "-fmacro-prefix-map=$(SRCROOT)=.", );
+				SKIP_INSTALL = YES;
+			};
+		};
+		1C59517C38C654E3BA6370A4 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (389A3824CBE95F48A35B2572, 784B3644BCB150BCA57BC702, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		6F51F49028D45B8BB517D71D = {
+			isa = PBXNativeTarget;
+			name = FerryCheck;
+			buildConfigurationList = 1C59517C38C654E3BA6370A4;
+			buildPhases = (275F32FDB7AD5A3381449974, 3EA15CE14FBB5070B475051E, );
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (022FA6EDEC9D59D39B647780, F6A90841729358278C3C1A62, );
+			productName = FerryCheck;
+			productReference = 18016B7F3AD55822A99C97DB;
+			productType = "com.apple.product-type.tool";
+		};
+		BFD315016DE16320F7E2120C = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				SDKROOT = macosx;
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				SWIFT_VERSION = 5.0;
+				CODE_SIGN_STYLE = Automatic;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_C_LANGUAGE_STANDARD = gnu11;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				ENABLE_DEBUG_DYLIB = NO;
+				CURRENT_PROJECT_VERSION = 13;
+				MARKETING_VERSION = 0.1.0;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_COMPILATION_MODE = incremental;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+			};
+		};
+		1D8C0C6B1D22EA8C7669B263 = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				SDKROOT = macosx;
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				SWIFT_VERSION = 5.0;
+				CODE_SIGN_STYLE = Automatic;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_C_LANGUAGE_STANDARD = gnu11;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				ENABLE_DEBUG_DYLIB = NO;
+				CURRENT_PROJECT_VERSION = 13;
+				DEAD_CODE_STRIPPING = YES;
+				GCC_SYMBOLS_PRIVATE_EXTERN = YES;
+				CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO;
+				MARKETING_VERSION = 0.1.0;
+				GCC_OPTIMIZATION_LEVEL = 3;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+			};
+		};
+		0BA60125215A830D3FDCEA43 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (BFD315016DE16320F7E2120C, 1D8C0C6B1D22EA8C7669B263, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		271FF871FCEA25C5FC818BC4 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Sources/Shared;
+			sourceTree = "<group>";
+		};
+		BE7C9653892A426BBDA09E89 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Sources/Copy;
+			sourceTree = "<group>";
+		};
+		1E155114DB9392106D56A36D = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Sources/App;
+			sourceTree = "<group>";
+		};
+		B5C7D8B545EA7FDBA609234C = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Driver;
+			sourceTree = "<group>";
+		};
+		5D1EECBF4556306C67041878 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Vendor/NTFSCore/core;
+			sourceTree = "<group>";
+		};
+		480E34F35F8BA06C5FD56BE3 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Vendor/NTFSCore/platform;
+			sourceTree = "<group>";
+		};
+		675CB4C19E9105FC3CDA75D5 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			path = Ferry.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+			includeInIndex = 0;
+		};
+		6061D61297590BA5A54AE92B = {
+			isa = PBXFileReference;
+			explicitFileType = "wrapper.extensionkit-extension";
+			path = FerryFS.appex;
+			sourceTree = BUILT_PRODUCTS_DIR;
+			includeInIndex = 0;
+		};
+		AF2A53D4F9571BF3200100F4 = {
+			isa = PBXFileReference;
+			explicitFileType = archive.ar;
+			path = libNTFSCore.a;
+			sourceTree = BUILT_PRODUCTS_DIR;
+			includeInIndex = 0;
+		};
+		D0517071AA376E797705058B = {
+			isa = PBXBuildFile;
+			fileRef = AF2A53D4F9571BF3200100F4;
+		};
+		AD02E14E2841DFBD22AB2CAA = {
+			isa = PBXBuildFile;
+			fileRef = 6061D61297590BA5A54AE92B;
+			settings = {
+				ATTRIBUTES = (RemoveHeadersOnCopy, );
+			};
+		};
+		8851142DA56FD885CE668A16 = {
+			isa = PBXFileReference;
+			path = Config;
+			sourceTree = "<group>";
+			lastKnownFileType = folder;
+		};
+		3229609E15436EC51BCF0081 = {
+			isa = PBXFileReference;
+			path = LICENSE;
+			sourceTree = "<group>";
+			lastKnownFileType = text;
+		};
+		E94865D46012EB81682E78FE = {
+			isa = PBXFileReference;
+			path = THIRD_PARTY.md;
+			sourceTree = "<group>";
+			lastKnownFileType = text;
+		};
+		FE0A091FDBFB3E9C31B7A1BD = {
+			isa = PBXGroup;
+			children = (18016B7F3AD55822A99C97DB, 675CB4C19E9105FC3CDA75D5, 6061D61297590BA5A54AE92B, AF2A53D4F9571BF3200100F4, );
+			name = Products;
+			sourceTree = "<group>";
+		};
+		62BCE9422FF2D14F69AB80A1 = {
+			isa = PBXGroup;
+			children = (FE262711FCAC5042B2EC208F, 022FA6EDEC9D59D39B647780, F6A90841729358278C3C1A62, 271FF871FCEA25C5FC818BC4, BE7C9653892A426BBDA09E89, 1E155114DB9392106D56A36D, B5C7D8B545EA7FDBA609234C, 5D1EECBF4556306C67041878, 480E34F35F8BA06C5FD56BE3, 8851142DA56FD885CE668A16, 3229609E15436EC51BCF0081, E94865D46012EB81682E78FE, FE0A091FDBFB3E9C31B7A1BD, );
+			sourceTree = "<group>";
+		};
+		E980C902E25D587C38591252 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4AFF90C1495B058E833CC234 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		967DD9DE3ED19A6D7A54246F = {
+			isa = PBXBuildFile;
+			fileRef = 3229609E15436EC51BCF0081;
+		};
+		B5CDE8C10CFFEC23AECA3F18 = {
+			isa = PBXBuildFile;
+			fileRef = E94865D46012EB81682E78FE;
+		};
+		58AFD8446BFAD03260213A7E = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (967DD9DE3ED19A6D7A54246F, B5CDE8C10CFFEC23AECA3F18, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		550FD29E6838F9E086D15D7A = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (AD02E14E2841DFBD22AB2CAA, );
+			runOnlyForDeploymentPostprocessing = 0;
+			dstPath = "$(EXTENSIONS_FOLDER_PATH)";
+			dstSubfolderSpec = 16;
+			name = "Embed ExtensionKit Extensions";
+		};
+		D85C1E210012D663FD0ADBA7 = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = org.example.ferry;
+				INFOPLIST_FILE = Config/App.plist;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
+			};
+		};
+		C5A500085E6030EA4D022097 = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = org.example.ferry;
+				INFOPLIST_FILE = Config/App.plist;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
+			};
+		};
+		6922838659A0AF29F2977BDA = {
+			isa = XCConfigurationList;
+			buildConfigurations = (D85C1E210012D663FD0ADBA7, C5A500085E6030EA4D022097, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		66D34EA6076D16C97705F473 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 45B17F9278144251ED0F4E6E;
+			proxyType = 1;
+			remoteGlobalIDString = 87ED2BA026914D06CFA3A6A4;
+			remoteInfo = FerryFS;
+		};
+		37531271E1F1D7B08FEA701D = {
+			isa = PBXTargetDependency;
+			target = 87ED2BA026914D06CFA3A6A4;
+			targetProxy = 66D34EA6076D16C97705F473;
+		};
+		423D09BBDEF2F4A4D84D4DC9 = {
+			isa = PBXNativeTarget;
+			name = Ferry;
+			buildConfigurationList = 6922838659A0AF29F2977BDA;
+			buildPhases = (E980C902E25D587C38591252, 4AFF90C1495B058E833CC234, 58AFD8446BFAD03260213A7E, 550FD29E6838F9E086D15D7A, BE50545E7E5D5F17ABCA4492, );
+			buildRules = ();
+			dependencies = (37531271E1F1D7B08FEA701D, E6F97D192C2858FF8DBEB0B5, );
+			fileSystemSynchronizedGroups = (271FF871FCEA25C5FC818BC4, BE7C9653892A426BBDA09E89, 1E155114DB9392106D56A36D, FE262711FCAC5042B2EC208F, );
+			productName = Ferry;
+			productReference = 675CB4C19E9105FC3CDA75D5;
+			productType = "com.apple.product-type.application";
+		};
+		8EADACA72EE2DCB1C626242B = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		90BFDA7856473D133D5E0610 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (D0517071AA376E797705058B, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F3EE29F1DBCDF699FD25324F = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B428E0F9D0CB073F170867BC = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = org.example.ferry.driver;
+				INFOPLIST_FILE = Config/Driver.plist;
+				CODE_SIGN_ENTITLEMENTS = Config/Driver.entitlements;
+				HEADER_SEARCH_PATHS = ("$(SRCROOT)/Vendor/NTFSCore/core/include", "$(SRCROOT)/Vendor/NTFSCore/platform/include", );
+				SWIFT_OBJC_BRIDGING_HEADER = "Driver/Bridge/NTFSExtension-Bridging-Header.h";
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				SKIP_INSTALL = YES;
+				OTHER_CFLAGS = ("-fno-modules", );
+			};
+		};
+		49A6EDA082E9EDCD42F8E8BD = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = org.example.ferry.driver;
+				INFOPLIST_FILE = Config/Driver.plist;
+				CODE_SIGN_ENTITLEMENTS = Config/Driver.entitlements;
+				HEADER_SEARCH_PATHS = ("$(SRCROOT)/Vendor/NTFSCore/core/include", "$(SRCROOT)/Vendor/NTFSCore/platform/include", );
+				SWIFT_OBJC_BRIDGING_HEADER = "Driver/Bridge/NTFSExtension-Bridging-Header.h";
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				SKIP_INSTALL = YES;
+				OTHER_CFLAGS = ("-fno-modules", );
+			};
+		};
+		7054DFFC169EC9833D77B346 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (B428E0F9D0CB073F170867BC, 49A6EDA082E9EDCD42F8E8BD, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		89309835B69E709A2E679E64 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 45B17F9278144251ED0F4E6E;
+			proxyType = 1;
+			remoteGlobalIDString = C9334A1A910364BDDF012C3D;
+			remoteInfo = NTFSCore;
+		};
+		5FFBBFD687EDAA7A877CAF84 = {
+			isa = PBXTargetDependency;
+			target = C9334A1A910364BDDF012C3D;
+			targetProxy = 89309835B69E709A2E679E64;
+		};
+		87ED2BA026914D06CFA3A6A4 = {
+			isa = PBXNativeTarget;
+			name = FerryFS;
+			buildConfigurationList = 7054DFFC169EC9833D77B346;
+			buildPhases = (8EADACA72EE2DCB1C626242B, 90BFDA7856473D133D5E0610, F3EE29F1DBCDF699FD25324F, );
+			buildRules = ();
+			dependencies = (5FFBBFD687EDAA7A877CAF84, );
+			fileSystemSynchronizedGroups = (271FF871FCEA25C5FC818BC4, B5C7D8B545EA7FDBA609234C, );
+			productName = FerryFS;
+			productReference = 6061D61297590BA5A54AE92B;
+			productType = "com.apple.product-type.extensionkit-extension";
+		};
+		C2FB54044D5F8F93FBF1EDFE = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0169CF924C09D4C903D94B3E = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3977B190D8DC0C19C53E3C36 = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				HEADER_SEARCH_PATHS = ("$(SRCROOT)/Vendor/NTFSCore/core/include", "$(SRCROOT)/Vendor/NTFSCore/platform/include", );
+				EXCLUDED_SOURCE_FILE_NAMES = CMakeLists.txt;
+				SKIP_INSTALL = YES;
+				CODE_SIGNING_ALLOWED = NO;
+				CLANG_ENABLE_MODULES = NO;
+				USE_HEADERMAP = NO;
+				OTHER_CFLAGS = ("-fno-strict-aliasing", "-fwrapv", "-iquote", "$(SRCROOT)/Vendor/NTFSCore/core/ntfs", "-Wno-unused-parameter", );
+			};
+		};
+		9C1144E29B3925D830C2F022 = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				HEADER_SEARCH_PATHS = ("$(SRCROOT)/Vendor/NTFSCore/core/include", "$(SRCROOT)/Vendor/NTFSCore/platform/include", );
+				EXCLUDED_SOURCE_FILE_NAMES = CMakeLists.txt;
+				SKIP_INSTALL = YES;
+				CODE_SIGNING_ALLOWED = NO;
+				CLANG_ENABLE_MODULES = NO;
+				USE_HEADERMAP = NO;
+				OTHER_CFLAGS = ("-fno-strict-aliasing", "-fwrapv", "-iquote", "$(SRCROOT)/Vendor/NTFSCore/core/ntfs", "-Wno-unused-parameter", "-fmacro-prefix-map=$(SRCROOT)=.", );
+			};
+		};
+		FFD75E2115B2C87C84783BB0 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (3977B190D8DC0C19C53E3C36, 9C1144E29B3925D830C2F022, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C9334A1A910364BDDF012C3D = {
+			isa = PBXNativeTarget;
+			name = NTFSCore;
+			buildConfigurationList = FFD75E2115B2C87C84783BB0;
+			buildPhases = (C2FB54044D5F8F93FBF1EDFE, 0169CF924C09D4C903D94B3E, );
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (5D1EECBF4556306C67041878, 480E34F35F8BA06C5FD56BE3, );
+			productName = NTFSCore;
+			productReference = AF2A53D4F9571BF3200100F4;
+			productType = "com.apple.product-type.library.static";
+		};
+		45B17F9278144251ED0F4E6E = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				TargetAttributes = {
+					423D09BBDEF2F4A4D84D4DC9 = {
+						CreatedOnToolsVersion = 27.3;
+						ProvisioningStyle = Automatic;
+					};
+					87ED2BA026914D06CFA3A6A4 = {
+						CreatedOnToolsVersion = 27.3;
+						ProvisioningStyle = Automatic;
+					};
+					C9334A1A910364BDDF012C3D = {
+						CreatedOnToolsVersion = 27.3;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 0BA60125215A830D3FDCEA43;
+			developmentRegion = "zh-Hans";
+			hasScannedForEncodings = 0;
+			knownRegions = (en, "zh-Hans", Base, );
+			mainGroup = 62BCE9422FF2D14F69AB80A1;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = FE0A091FDBFB3E9C31B7A1BD;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (423D09BBDEF2F4A4D84D4DC9, 87ED2BA026914D06CFA3A6A4, C9334A1A910364BDDF012C3D, 6F51F49028D45B8BB517D71D, );
+		};
+	};
+	rootObject = 45B17F9278144251ED0F4E6E;
+}

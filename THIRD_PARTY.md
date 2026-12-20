@@ -1,0 +1,10 @@
+# Source and license notices
+
+The independent file system extension derives from [TT NTFS Native 0.5.0](https://github.com/dr-kbadawi/ttntfs/tree/8433a47cfff1212b8efc12b38255f74f988430b3), Copyright (c) 2026 TechTag GmbH and the contributors named in the source files. The combined extension is distributed under the GNU General Public License version 2, without warranty. See [LICENSE](LICENSE) and [detailed credits](Vendor/NTFSCore/COPYRIGHT). The original names and marks belong to their respective owners. No affiliation or endorsement is implied.
+
+- Vendor/NTFSCore contains the compilable C port of Linux NTFS, platform layer and journal library. The local build file replaces the upstream build orchestration.
+- Driver/Bridge, Driver/NTFSExtension.swift, Driver/NTFSItem.swift, Driver/NTFSVolume.swift, Driver/UnicodeNameAlternatives.swift, Driver/Errors.swift and Config/Driver.plist are derived from the corresponding fskit/Bridge and fskit/NTFSExtension files in that revision. Local modifications on 2026-12-19 and 2026-12-20 include policy, status, safety and performance changes. The public source uses example application identifiers. The upstream host app and personal settings are excluded.
+- The host UI and transfer pipeline are locally developed, separate from the driver. No third-party signed driver binary or paid product is bundled.
+- Local driver changes include clean-eject markers, strict log handling, bounded bitmap reads, compact indexes, Windows-oriented creation without implicit WSL ownership for new ordinary files, and a checked exclusive move. See also the dated source comments.
+
+- The independent FerryCheck image checker is built from [ntfsprogs-plus 1.0.0](https://github.com/ntfsprogs-plus/ntfsprogs-plus/tree/9cd989100e33623b0acd44c2edc14b6c8c89229b) by LG Electronics, the Linux-NTFS and NTFS-3G contributors and others, licensed under GNU GPL version 2. See Vendor/NTFSCheck for authors, licenses, corresponding source and local changes dated 2026-12-20. The checker accepts only regular image files through an inherited descriptor. No Microsoft or virtual machine software is included.

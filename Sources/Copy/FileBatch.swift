@@ -1,0 +1,58 @@
+import Foundation
+import os
+
+/// Only independent, small regular files may share an I/O window. Directory
+/// creation, large streams, final checks and publication stay ordered.
+enum FileBatch {
+    static let chunk = 64 << 10
+    private static let width = min(6, max(2, ProcessInfo.processInfo.activeProcessorCount / 2))
+
+    static func ranges(_ items: [TransferPlan.Item], parallel: Bool) -> some Sequence<Range<Int>> {
+        sequence(state: 0) { start -> Range<Int>? in
+            guard start < items.count else { return nil }
+            var end = start
+            if parallel {
+                while end < min(start + 64, items.count), !items[end].stamp.directory,
+                    items[end].stamp.size <= chunk
+                {
+                    end += 1
+                }
+            }
+            if end - start < width * 2 { end = start + 1 }
+            defer { start = end }
+            return start..<end
+        }
+    }
+
+    /// Workers own their buffers. Merge results in plan order on the calling
+    /// thread, and wait for all descriptors to close before propagating errors.
+    static func map<T: Sendable>(
+        _ range: Range<Int>, _ operation: @Sendable (Int, UnsafeMutableRawPointer) throws -> T
+    ) throws -> [T] {
+        let state = OSAllocatedUnfairLock(
+            initialState: (
+                parts: Array(repeating: [T](), count: width), error: Optional<Error>.none
+            ))
+        DispatchQueue.concurrentPerform(iterations: width) { lane in
+            let lower = range.lowerBound + range.count * lane / width
+            let upper = range.lowerBound + range.count * (lane + 1) / width
+            let buffer = UnsafeMutableRawPointer.allocate(byteCount: chunk * 2, alignment: 16384)
+            defer { buffer.deallocate() }
+            var values = [T]()
+            values.reserveCapacity(upper - lower)
+            do {
+                for i in lower..<upper {
+                    if state.withLock({ $0.error != nil }) { return }
+                    values.append(try operation(i, buffer))
+                }
+                state.withLock { [values] in $0.parts[lane] = values }
+            } catch {
+                state.withLock { if $0.error == nil { $0.error = error } }
+            }
+        }
+        return try state.withLock {
+            if let error = $0.error { throw error }
+            return $0.parts.flatMap { $0 }
+        }
+    }
+}

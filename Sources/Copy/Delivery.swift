@@ -1,0 +1,562 @@
+import CryptoKit
+import Darwin
+import Foundation
+
+struct TransferProgress: Sendable {
+    enum Phase: Sendable { case copy, verify, publish }
+    let phase: Phase
+    let file: String
+    let bytes: Int64
+    let verified: Int64
+    let checkedFiles: Int
+    let total: Int64
+    let files: Int
+    let elapsed: TimeInterval
+
+    var fraction: Double {
+        if total > 0 { return (Double(bytes) + Double(verified)) / (2 * Double(total)) }
+        return files == 0 ? (phase == .publish ? 1 : 0) : Double(checkedFiles) / Double(files)
+    }
+}
+
+struct TransferReport: Codable, Sendable {
+    struct File: Codable, Sendable {
+        let path: String
+        let bytes: Int64
+        // The live report can contain hundreds of thousands of entries.
+        // Retain fixed-size digests until text is actually displayed/exported.
+        private enum Value: Sendable {
+            case digest(SHA256.Digest)
+            case text(String)
+        }
+        private let value: Value
+        var sha256: String {
+            switch value {
+            case .digest(let digest): hexDigest(digest)
+            case .text(let text): text
+            }
+        }
+        init(path: String, bytes: Int64, digest: SHA256.Digest) {
+            self.path = path
+            self.bytes = bytes
+            value = .digest(digest)
+        }
+        private enum CodingKeys: String, CodingKey { case path, bytes, sha256 }
+        init(from decoder: Decoder) throws {
+            let fields = try decoder.container(keyedBy: CodingKeys.self)
+            path = try fields.decode(String.self, forKey: .path)
+            bytes = try fields.decode(Int64.self, forKey: .bytes)
+            value = .text(try fields.decode(String.self, forKey: .sha256))
+        }
+        func encode(to encoder: Encoder) throws {
+            var fields = encoder.container(keyedBy: CodingKeys.self)
+            try fields.encode(path, forKey: .path)
+            try fields.encode(bytes, forKey: .bytes)
+            try fields.encode(sha256, forKey: .sha256)
+        }
+    }
+    let finishedAt: Date
+    let files: [File]
+    let skippedFinderFiles: Int
+    let totalBytes: Int64
+    let reusedBytes: Int64
+    let elapsed: TimeInterval
+    var recoverySaved: Bool? = nil
+    var skippedItems: Int? = nil
+
+    func export(to url: URL) throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        encoder.dateEncodingStrategy = .iso8601
+        try encoder.encode(self).write(to: url, options: .atomic)
+    }
+}
+
+/// Only the plan and number of committed top-level names are persisted. The length
+/// and bytes of the partial files are the checkpoint, never a trusted byte counter.
+struct Journal: Sendable {
+    let base: URL
+    func planURL(_ id: UUID) -> URL { base.appendingPathComponent(id.uuidString + ".job") }
+    private func countURL(_ id: UUID) -> URL { base.appendingPathComponent(id.uuidString + ".count") }
+    func add(_ plan: TransferPlan) throws {
+        try FileManager.default.createDirectory(
+            at: base, withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700])
+        try encoded(plan).write(to: planURL(plan.id), options: .atomic)
+    }
+
+    // JSONEncoder keeps a temporary object graph until a whole array is
+    // encoded. Bound that graph for large jobs. Keep the exact job schema
+    // and the single atomic replacement, including for previous readers.
+    private func encoded(_ plan: TransferPlan) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.withoutEscapingSlashes]
+        let batch = 1024
+        guard plan.items.count > batch else { return try encoder.encode(plan) }
+        let empty = TransferPlan(
+            id: plan.id, target: plan.target, roots: plan.roots, items: [], bytes: plan.bytes,
+            files: plan.files, ignored: plan.ignored, flagged: plan.flagged, skippedItems: plan.skippedItems,
+            englishContainer: plan.englishContainer)
+        let header = try encoder.encode(empty)
+        guard let field = header.range(of: Data(#""items":[]"#.utf8)) else {
+            return try encoder.encode(plan)
+        }
+        let end = field.upperBound - 1
+        var data = Data(header[..<end])
+        data.reserveCapacity(header.count + plan.items.count * 224)
+        for start in stride(from: 0, to: plan.items.count, by: batch) {
+            let rows = plan.items[start..<min(start + batch, plan.items.count)]
+            let array = try encoder.encode(Array(rows))
+            guard array.first == UInt8(ascii: "[") && array.last == UInt8(ascii: "]") else {
+                return try encoder.encode(plan)
+            }
+            if start != 0 { data.append(UInt8(ascii: ",")) }
+            data.append(array.dropFirst().dropLast())
+        }
+        data.append(header[end...])
+        return data
+    }
+    func pending(onDamaged: () -> Void = {}) throws -> [TransferPlan] {
+        if !FileManager.default.fileExists(atPath: base.path) { return [] }
+        let paths = try FileManager.default.contentsOfDirectory(
+            at: base, includingPropertiesForKeys: [.creationDateKey]
+        )
+        .filter { $0.pathExtension == "job" }
+        .sorted { lhs, rhs in
+            let a = try? lhs.resourceValues(forKeys: [.creationDateKey]).creationDate
+            let b = try? rhs.resourceValues(forKeys: [.creationDateKey]).creationDate
+            return (a ?? .distantPast) < (b ?? .distantPast)
+        }
+        return paths.compactMap { file in
+            guard let id = UUID(uuidString: file.deletingPathExtension().lastPathComponent),
+                let data = try? Data(contentsOf: file, options: .mappedIfSafe),
+                let plan = try? JSONDecoder().decode(TransferPlan.self, from: data), plan.id == id
+            else {
+                onDamaged()
+                return nil
+            }
+            return plan
+        }
+    }
+    func publication(_ plan: TransferPlan) throws -> Publication {
+        try Publication(url: countURL(plan.id), limit: plan.roots.count)
+    }
+    func forget(_ id: UUID) throws {
+        try FileManager.default.removeItem(at: planURL(id))
+        try? FileManager.default.removeItem(at: countURL(id))
+    }
+}
+
+/// One locked descriptor for the whole job. Legacy decimal checkpoints are
+/// valid prefixes. New commits append one nonzero, ordered byte, then sync
+/// before the next rename. The contents of every recovered copy are rechecked.
+final class Publication {
+    private let file: FileHandle
+    private(set) var committed = 0
+    private static func marker(_ index: Int) -> UInt8 { 0x80 | UInt8(index & 127) }
+
+    init(url: URL, limit: Int) throws {
+        let fd = open(
+            url.path, O_RDWR | O_APPEND | O_CREAT | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK | O_EXLOCK, 0o600)
+        guard fd >= 0 else { throw DeliveryError.posix(String(localized: "续传记录")) }
+        file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        var info = stat()
+        let invalid = DeliveryError(String(localized: "任务进度异常，已停止。"))
+        guard fstat(fd, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG, info.st_nlink == 1,
+            info.st_size >= 0, info.st_size <= limit + 20
+        else { throw invalid }
+        if info.st_size == 0 { return }
+        let data = try file.read(upToCount: Int(info.st_size)) ?? Data()
+        guard data.count == info.st_size else { throw invalid }
+        let digits = data.prefix { (48...57).contains($0) }
+        if !digits.isEmpty {
+            guard let n = Int(String(decoding: digits, as: UTF8.self)), n <= limit else { throw invalid }
+            committed = n
+        }
+        for byte in data.dropFirst(digits.count) {
+            guard committed < limit, byte == Self.marker(committed) else { throw invalid }
+            committed += 1
+        }
+    }
+
+    func record() throws {
+        var byte = Self.marker(committed)
+        let fd = file.fileDescriptor
+        var n: Int
+        repeat { n = write(fd, &byte, 1) } while n < 0 && errno == EINTR
+        guard n == 1 else { throw DeliveryError.posix(String(localized: "续传记录"), code: n == 0 ? EIO : errno) }
+        while fsync(fd) != 0 {
+            if errno != EINTR { throw DeliveryError.posix(String(localized: "续传记录")) }
+        }
+        committed += 1
+    }
+}
+
+private func hexDigest(_ digest: SHA256.Digest) -> String {
+    let hex: StaticString = "0123456789abcdef"
+    return String(unsafeUninitializedCapacity: 64) { out in
+        digest.withUnsafeBytes { values in
+            for i in values.indices {
+                let byte = values[i]
+                out[2*i] = hex.utf8Start[Int(byte >> 4)]
+                out[2*i+1] = hex.utf8Start[Int(byte & 15)]
+            }
+        }
+        return 64
+    }
+}
+
+/// Single coordinator. Contiguous transfers use one writer. A bounded
+/// number of small, independent files can run in parallel on local SSDs.
+final class Delivery {
+    let plan: TransferPlan
+    let journal: Journal
+    private let progress: (TransferProgress) -> Void
+    private let stop: () -> Bool
+    private let saveRecovery: Bool
+    private let expectedContent: Data?
+    private var copied: Int64 = 0
+    private var verified: Int64 = 0
+    private var reused: Int64 = 0
+    private var completed = 0
+    private var chunk = 1 << 20
+    private var start = 0.0
+    private var notified = 0.0
+    private var targetFD: Int32 = -1
+
+    init(
+        _ plan: TransferPlan, journal: Journal, saveRecovery: Bool = false, expectedContent: Data? = nil,
+        stop: @escaping () -> Bool = { false },
+        onProgress: @escaping (TransferProgress) -> Void = { _ in }
+    ) {
+        self.plan = plan
+        self.journal = journal
+        self.progress = onProgress
+        self.stop = stop
+        self.saveRecovery = saveRecovery
+        self.expectedContent = expectedContent
+    }
+
+    private func checkpoint() throws {
+        if stop() || Task.isCancelled { throw CancellationError() }
+    }
+    private func tick(_ phase: TransferProgress.Phase, _ name: String, force: Bool = false) {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard force || now - notified > 0.10 else { return }
+        notified = now
+        progress(
+            .init(
+                phase: phase, file: name, bytes: copied, verified: verified,
+                checkedFiles: completed, total: plan.bytes, files: plan.files, elapsed: now - start))
+    }
+
+    private func validate() throws {
+        guard !plan.isPreview, !plan.roots.isEmpty, !plan.items.isEmpty,
+            try TransferPlan.Target(plan.target.url) == plan.target
+        else {
+            throw DeliveryError(String(localized: "目标位置已改变，请重新连接原磁盘。"))
+        }
+        var roots = Set<Int>()
+        var destinations = Set<String>(minimumCapacity: plan.items.count)
+        var bytes: Int64 = 0
+        var fileCount = 0
+        for item in plan.items {
+            let parts = item.path.utf8.split(separator: UInt8(ascii: "/"), omittingEmptySubsequences: false)
+            guard plan.roots.indices.contains(item.root), item.stamp.size >= 0,
+                destinations.insert(Windows.key(item.path)).inserted,
+                !item.path.utf8.contains(0),
+                !parts.contains(where: {
+                    $0.isEmpty || $0.elementsEqual(".".utf8) || $0.elementsEqual("..".utf8)
+                }),
+                let first = parts.first, first.elementsEqual(plan.roots[item.root].utf8)
+            else {
+                throw DeliveryError(String(localized: "任务路径无效，请重新选择。"))
+            }
+            guard item.stamp.size <= Int64.max - bytes, item.sourcePath.hasPrefix("/"),
+                !item.sourcePath.utf8.contains(0)
+            else {
+                throw DeliveryError(String(localized: "源文件信息无效。"))
+            }
+            bytes += item.stamp.size
+            if item.stamp.size >= 16 << 20 { chunk = 2 << 20 }
+            if !item.stamp.directory { fileCount += 1 }
+            if item.path == plan.roots[item.root] { roots.insert(item.root) }
+        }
+        guard plan.files == fileCount, plan.bytes == bytes, roots.count == plan.roots.count else {
+            throw DeliveryError(String(localized: "任务信息不完整。"))
+        }
+    }
+
+    private var io: FileIO { FileIO(targetFD: targetFD, chunk: chunk) }
+
+    // FAT-family volumes store macOS metadata in AppleDouble companions.
+    // A prefix alone is not evidence. Check the real sibling name, header,
+    // entry types and contiguous bounds before accepting a generated companion.
+    private func isAppleDouble(_ directory: Int32, _ name: String, siblings: Set<String>) -> Bool {
+        guard name.hasPrefix("._"), siblings.contains(String(name.dropFirst(2))) else { return false }
+        let fd = openat(directory, name, O_RDONLY | O_NOFOLLOW_ANY | O_NONBLOCK | O_CLOEXEC)
+        guard fd >= 0 else { return false }
+        defer { close(fd) }
+        guard let info = try? io.statOf(fd, name, single: true), (50...262144).contains(info.size) else {
+            return false
+        }
+        var h = [UInt8](repeating: 0, count: 50)
+        guard pread(fd, &h, 50, 0) == 50 else { return false }
+        func value(_ pos: Int) -> Int {
+            h[pos..<(pos + 4)].reduce(0) { ($0 << 8) | Int($1) }
+        }
+        return value(0) == 0x0005_1607 && value(4) == 0x0002_0000 && h[24] == 0 && h[25] == 2
+            && value(26) == 9 && value(30) == 50 && value(34) >= 32 && value(38) == 2
+            && value(42) == 50 + value(34) && value(42) + value(46) == info.size
+    }
+
+    /// A resumed temporary directory must contain exactly the planned files.
+    /// With descriptor-relative opens a swapped symlink cannot redirect the check.
+    private func checkTree(_ path: String, _ expected: Set<String>) throws {
+        let fd = try io.openTarget(path, flags: O_RDONLY | O_DIRECTORY)
+        guard let directory = fdopendir(fd) else {
+            let error = DeliveryError.posix(path)
+            close(fd)
+            throw error
+        }
+        defer { closedir(directory) }
+        var remaining = expected
+        var allowCompanions: Bool?
+        while true {
+            errno = 0
+            guard let ent = readdir(directory) else {
+                if errno != 0 { throw DeliveryError.posix(path) }
+                break
+            }
+            let count = Int(ent.pointee.d_namlen)
+            let name = withUnsafeBytes(of: &ent.pointee.d_name) {
+                String(decoding: $0.prefix(count), as: UTF8.self)
+            }
+            if name == "." || name == ".." { continue }
+            guard remaining.remove(name) != nil else {
+                if allowCompanions == nil && name.hasPrefix("._") {
+                    var fs = statfs()
+                    if fstatfs(fd, &fs) == 0 {
+                        let kind = withUnsafeBytes(of: fs.f_fstypename) {
+                            String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self)
+                        }
+                        allowCompanions = kind == "exfat" || kind == "msdos"
+                    }
+                }
+                if allowCompanions == true && isAppleDouble(fd, name, siblings: expected) { continue }
+                throw DeliveryError(String(localized: "暂存目录包含非本次任务的文件，未交付 · \(name)"))
+            }
+        }
+        if !remaining.isEmpty { throw DeliveryError(String(localized: "暂存目录缺少文件，请检查后再试。")) }
+    }
+
+    // exFAT and older providers can lack RENAME_EXCL. Reserve a brand-new folder
+    // instead of risking a replacement. A visible marker remains until verification.
+    private var marker: String { plan.markerName }
+
+    private func reserveContainer() throws {
+        let made = mkdirat(targetFD, plan.containerName, 0o700) == 0
+        if !made && errno != EEXIST { throw DeliveryError.posix(plan.containerName) }
+        let folder = try io.openTarget(plan.containerName, flags: O_RDONLY | O_DIRECTORY)
+        close(targetFD)
+        targetFD = folder
+        let flags: Int32 = made ? O_CREAT | O_EXCL | O_WRONLY : O_RDONLY
+        let fd = try io.openTarget(marker, flags: flags)
+        defer { close(fd) }
+        let expected = Data(plan.id.uuidString.utf8)
+        if made {
+            try expected.withUnsafeBytes { buf in try io.save(fd, buf.baseAddress!, 0, buf.count, marker) }
+        } else {
+            var token = Data(count: expected.count)
+            guard try io.statOf(fd, marker, single: true).size == Int64(expected.count) else {
+                throw DeliveryError(String(localized: "无法确认传输目录。"))
+            }
+            try token.withUnsafeMutableBytes { buf in try io.load(fd, buf.baseAddress!, 0, buf.count, marker)
+            }
+            guard expected == token else { throw DeliveryError(String(localized: "传输目录的标记已改变。")) }
+        }
+    }
+
+    func run() throws -> TransferReport {
+        start = ProcessInfo.processInfo.systemUptime
+        try checkpoint()
+        guard targetFD == -1 && copied == 0 && completed == 0 else { throw DeliveryError(String(localized: "请重新打开任务。")) }
+        try validate()
+        let publication = try journal.publication(plan)
+        defer { withExtendedLifetime(publication) {} }
+        let done = publication.committed
+        guard !plan.target.requiresContainer || done == 0 else { throw DeliveryError(String(localized: "任务进度异常。")) }
+        let activity = ProcessInfo.processInfo.beginActivity(
+            options: [.idleSystemSleepDisabled, .userInitiated],
+            reason: String(localized: "正在校验文件副本"))
+        defer { ProcessInfo.processInfo.endActivity(activity) }
+        targetFD = open(plan.target.url.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW_ANY | O_CLOEXEC)
+        guard targetFD >= 0 else { throw DeliveryError.posix(plan.target.url.path) }
+        defer {
+            close(targetFD)
+            targetFD = -1
+        }
+        guard try io.statOf(targetFD, String(localized: "目标位置")).inode == plan.target.folder else {
+            throw DeliveryError(String(localized: "目标位置已改变。"))
+        }
+        if plan.target.requiresContainer { try reserveContainer() }
+        if plan.target.identity.hasPrefix("ntfs:") {
+            let tuning = MediaTuning.forMountedTarget(targetFD)
+            if tuning.kind != .unknown { chunk = min(chunk, tuning.transferChunk) }
+        }
+        let a = UnsafeMutableRawPointer.allocate(byteCount: chunk * 2, alignment: 16384)
+        defer { a.deallocate() }
+        var sums = [SHA256.Digest]()
+        var stamps = [FileStamp]()
+        stamps.reserveCapacity(plan.files)
+        var report = [TransferReport.File]()
+        sums.reserveCapacity(plan.files)
+        report.reserveCapacity(plan.files)
+
+        let items = plan.items
+        let staging = plan.destinations(committed: done)
+        let parallel =
+            plan.files >= 8 && !plan.target.requiresContainer
+            && !plan.target.identity.hasPrefix("ntfs:")
+            && (try? plan.target.url.resourceValues(forKeys: [.volumeIsInternalKey]).volumeIsInternal) == true
+        let batches = FileBatch.ranges(items, parallel: parallel)
+        let small = FileIO(targetFD: targetFD, chunk: FileBatch.chunk)
+        tick(.copy, items.first!.path, force: true)
+        for batch in batches {
+            try checkpoint()
+            let e = items[batch.lowerBound]
+            if batch.count > 1 {
+                let results = try FileBatch.map(batch) { index, buffer in
+                    let item = items[index]
+                    var saved = 0
+                    let sum = try small.copyFile(
+                        item, staging.path(item), buffer, published: item.root < done,
+                        progress: { _, n in saved += n })
+                    return (sum, saved)
+                }
+                for (i, result) in zip(batch, results) {
+                    sums.append(result.0)
+                    copied += items[i].stamp.size
+                    reused += Int64(result.1)
+                }
+                tick(.copy, e.path)
+                continue
+            }
+            let published = e.root < done
+            let path = staging.path(e)
+            if e.stamp.directory {
+                guard try FileStamp.read(e.sourcePath) == e.stamp else {
+                    throw DeliveryError(String(localized: "源目录已改变 · \(e.path)"))
+                }
+                if !published && mkdirat(targetFD, path, 0o700) == 0 { continue }
+                if !published && errno != EEXIST { throw DeliveryError.posix(e.path) }
+                let fd = try io.openTarget(path, flags: O_RDONLY | O_DIRECTORY)
+                close(fd)
+            } else {
+                sums.append(
+                    try io.copyFile(e, path, a, published: published, checkpoint: checkpoint) { n, saved in
+                        copied += Int64(n)
+                        reused += Int64(saved)
+                        tick(.copy, e.path)
+                    })
+            }
+        }
+        try checkpoint()
+        let content = (saveRecovery || expectedContent != nil) ? Journal.contentID(sums) : nil
+        if let expectedContent, expectedContent != content {
+            throw DeliveryError(String(localized: "原件与上次校验的内容不同，未生成恢复副本。"))
+        }
+        tick(.verify, "", force: true)
+        let expected = sums
+        for batch in batches {
+            let e = items[batch.lowerBound]
+            if e.stamp.directory { continue }
+            try checkpoint()
+            if batch.count > 1 {
+                let start = completed
+                let results = try FileBatch.map(batch) { index, buffer in
+                    let item = items[index]
+                    let sum = expected[start + (index - batch.lowerBound)]
+                    let stamp = try small.verify(item, staging.path(item), sum, buffer)
+                    return (
+                        stamp,
+                        TransferReport.File(path: item.path, bytes: item.stamp.size, digest: sum)
+                    )
+                }
+                for (stamp, file) in results {
+                    stamps.append(stamp)
+                    report.append(file)
+                    verified += file.bytes
+                }
+                completed += results.count
+                tick(.verify, e.path)
+            } else {
+                let sum = expected[completed]
+                stamps.append(
+                    try io.verify(e, staging.path(e), sum, a, checkpoint: checkpoint) { n in
+                        verified += Int64(n)
+                        tick(.verify, e.path)
+                    })
+                completed += 1
+                report.append(.init(path: e.path, bytes: e.stamp.size, digest: sum))
+            }
+        }
+        var position = 0
+        var children = [String: Set<String>]()
+        for e in plan.items {
+            try checkpoint()
+            let path = e.path.utf8
+            if e.root >= done, let slash = path.lastIndex(of: UInt8(ascii: "/")) {
+                let parent = String(decoding: path[..<slash], as: UTF8.self)
+                let child = String(decoding: path[path.index(after: slash)...], as: UTF8.self)
+                children[parent, default: []].insert(child)
+            }
+            if !e.stamp.directory {
+                try io.recheck(e, path: staging.path(e), expected: stamps[position])
+                position += 1
+            }
+            guard try FileStamp.read(e.sourcePath) == e.stamp else {
+                throw DeliveryError(String(localized: "源文件已改变 · \(e.path)"))
+            }
+        }
+        for directory in plan.items where directory.stamp.directory && directory.root >= done {
+            try checkpoint()
+            try checkTree(staging.path(directory), children[directory.path] ?? [])
+        }
+        try checkpoint()
+        guard try TransferPlan.Target(plan.target.url) == plan.target else {
+            throw DeliveryError(String(localized: "磁盘身份发生变化。"))
+        }
+        tick(.publish, "", force: true)
+        if plan.target.requiresContainer {
+            try checkTree(".", Set(plan.roots + [marker]))
+            guard unlinkat(targetFD, marker, 0) == 0 else { throw DeliveryError.posix(marker) }
+        } else {
+            for entry in plan.items where entry.root >= done && entry.path == plan.roots[entry.root] {
+                try checkpoint()
+                guard entry.root == publication.committed else { throw DeliveryError(String(localized: "任务顺序异常。")) }
+                let stagedName = staging.path(entry)
+                let rc: Int32
+                if plan.target.identity.hasPrefix("ntfs:") && StagingName.recognizes(stagedName) {
+                    // The active signed driver signalled support in the live receipt.
+                    // It enforces no-replace under the same lock as the actual move.
+                    rc = renameat(targetFD, stagedName, targetFD, entry.path)
+                } else {
+                    rc = renameatx_np(targetFD, stagedName, targetFD, entry.path, UInt32(RENAME_EXCL))
+                }
+                guard rc == 0 else { throw DeliveryError.posix(entry.path) }
+                try publication.record()
+            }
+        }
+        var saved: Bool?
+        if saveRecovery, let content {
+            do { try journal.saveLatest(plan.id, content: content); saved = true }
+            catch { saved = false }
+        }
+        try journal.forget(plan.id)
+        return .init(
+            finishedAt: Date(), files: report, skippedFinderFiles: plan.ignored, totalBytes: plan.bytes,
+            reusedBytes: reused, elapsed: ProcessInfo.processInfo.systemUptime - start, recoverySaved: saved,
+            skippedItems: plan.skippedItems)
+    }
+}

@@ -1,0 +1,38 @@
+{
+  "sourceLanguage": "zh-Hans",
+  "strings": {
+    "NTFS 卷异常，未改动原盘。请先备份，在轻渡中检查副本或使用 Windows 检查。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NTFS 卷异常，未改动原盘。请先备份，在轻渡中检查副本或使用 Windows 检查。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NTFS volume error. Original drive unchanged. Back up your files, then check a copy in Ferry or check the drive in Windows."
+          }
+        }
+      }
+    },
+    "基础卷状态检查通过，未执行原盘修复。完整检查请在轻渡中选择检查与修复。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "基础卷状态检查通过，未执行原盘修复。完整检查请在轻渡中选择检查与修复。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Basic volume check passed. No repairs were made to the drive. For a full check, choose Check & Recover in Ferry."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}
