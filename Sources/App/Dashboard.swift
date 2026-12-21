@@ -130,7 +130,9 @@ struct Dashboard: View {
                 Spacer()
                 if let url = result.image {
                     Button { hub.showImage(url) } label: { Image(systemName: "folder") }.help("显示镜像文件")
+                    #if !FERRY_APP_STORE
                     Button("只读打开") { hub.openImage(result) }.disabled(hub.opening || hub.busy)
+                    #endif
                 }
             }
         }
@@ -200,14 +202,24 @@ struct Dashboard: View {
         Divider()
         Button("检查 Windows 文件名…") { hub.choose(.checkNames) }.disabled(!hub.canCheckNames)
         Menu("检查与恢复") {
+            #if !FERRY_APP_STORE
             if let d = hub.drive, d.canInspect {
                 Button(String(localized: "检查「\(d.label)」的副本…")) { hub.chooseRepair(d) }
             }
+            #endif
             Button("检查 NTFS 镜像…") { hub.chooseRepair(nil) }
             Divider()
             if hub.hasRecovery { Button("从原件恢复上次副本…", action: hub.chooseRebuild) }
             Toggle("保留上次传输的恢复记录", isOn: Binding(get: { hub.saveRecovery }, set: hub.remember))
         }.disabled(hub.busy || hub.opening)
+        #if FERRY_APP_STORE
+        Link("隐私政策", destination: URL(string: "https://ferry.yergoo.com/privacy.html")!)
+        Button("开源组件源码…") {
+            if let file = Bundle.main.url(forResource: "FerryComponents", withExtension: "zip") {
+                NSWorkspace.shared.activateFileViewerSelecting([file])
+            }
+        }
+        #endif
         Button("关于轻渡") { about = true }
         Divider()
         Button("退出轻渡") { NSApp.terminate(nil) }.disabled(hub.busy)
@@ -373,9 +385,13 @@ struct Dashboard: View {
             }
         } else if let warning = d.receipt?.warning {
             status(warning) {
+                #if FERRY_APP_STORE
+                EmptyView()
+                #else
                 if d.receipt?.canInspectCopy == true {
                     Button("检查副本…") { hub.chooseRepair(d) }.disabled(hub.busy || hub.opening)
                 }
+                #endif
             }
         } else if d.hardwareReadOnly {
             status(String(localized: "介质受写保护，当前只能读取。")) { EmptyView() }
@@ -418,18 +434,23 @@ struct Dashboard: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
                         if let p = hub.progress {
-                            Text("\(phase(p))  ·  \(Int(p.fraction * 100))%").font(.headline).monospacedDigit()
+                            Text(verbatim: hub.pausing ? String(localized: "正在暂停…") :
+                                "\(phase(p))  ·  \(Int(p.fraction * 100))%")
+                                .font(.headline).monospacedDigit()
                             Text(p.file.isEmpty ? active.target.url.lastPathComponent : p.file)
                                 .lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary)
-                            if let rate = p.bytesPerSecond {
-                                Text(String(localized: "\(bytes(rate))/秒 · 已校验 \(p.checkedFiles)/\(p.files)"))
-                                    .font(.caption).foregroundStyle(.secondary)
+                            let count = p.phase == .verify ? p.checkedFiles : p.processedFiles
+                            HStack(spacing: 8) {
+                                if p.files > 0 { Text(String(localized: "\(count)/\(p.files) 个文件")) }
+                                if let rate = p.bytesPerSecond { Text(String(localized: "\(bytes(rate))/秒")) }
                             }
+                            .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                            .lineLimit(1).minimumScaleFactor(0.8)
                         } else { Text("正在核对文件…") }
                     }
                     Spacer()
                     Button("添加") { hub.choose() }.disabled(!hub.canAddFiles)
-                    Button("暂停", action: hub.pause)
+                    Button("暂停", action: hub.pause).disabled(hub.pausing)
                 }
             }
         } else if hub.activity == .scanning || hub.activity == .checkingNames {
@@ -466,7 +487,8 @@ struct Dashboard: View {
         switch p.phase {
         case .copy: return String(localized: "正在复制")
         case .verify: return String(localized: "回读校验")
-        case .validating, .publish: return String(localized: "正在完成")
+        case .validating: return String(localized: "正在复核")
+        case .publish: return String(localized: "正在交付")
         }
     }
     private func notice(_ text: String, symbol: String, isError: Bool = false) -> some View {

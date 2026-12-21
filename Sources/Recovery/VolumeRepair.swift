@@ -16,7 +16,9 @@ struct VolumeRepair {
     }
     enum Source: Sendable {
         case image(URL)
+        #if !FERRY_APP_STORE
         case volume(Drive)
+        #endif
     }
     struct Progress: Sendable {
         let step: String
@@ -63,7 +65,11 @@ struct VolumeRepair {
             close(fd)
             _ = unlinkat(folder, name, 0)
         }
+        #if FERRY_APP_STORE
+        let expectedSerial: UInt64? = nil
+        #else
         var expectedSerial: UInt64?
+        #endif
         switch source {
         case .image(let input):
             let file = try canonical(input)
@@ -84,6 +90,7 @@ struct VolumeRepair {
             else {
                 throw DeliveryError(String(localized: "源镜像已发生变化，已停止。"))
             }
+        #if !FERRY_APP_STORE
         case .volume(let drive):
             expectedSerial = drive.receipt?.key.serial
             try requireSpace(on: fd, length: DriveCapture.requiredSpace(drive))
@@ -91,6 +98,7 @@ struct VolumeRepair {
             try DriveCapture.read(drive) { device, length in
                 try copy(device, into: fd, length: length)
             }
+        #endif
         }
         try Task.checkCancellation()
         progress(.init(String(localized: "正在核对启动扇区和主文件表")))

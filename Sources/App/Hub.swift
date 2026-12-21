@@ -62,6 +62,7 @@ final class Hub {
     var pending: [TransferPlan] = []
     var active: TransferPlan?
     var progress: TransferProgress?
+    private(set) var pausing = false
     var last: TransferReport?
     var repairReport: VolumeRepair.Report?
     var repairProgress: VolumeRepair.Progress?
@@ -118,7 +119,7 @@ final class Hub {
     var paused: [TransferPlan] { pending.filter { $0.id != active?.id } }
     var transferTo: URL? { destination ?? (drive?.mode != .readOnly ? drive?.root : nil) }
     var canAddFiles: Bool {
-        transferTo != nil && !isAdding && !restoring && !choosingFiles && preview == nil && diagnostics == nil
+        transferTo != nil && !pausing && !isAdding && !restoring && !choosingFiles && preview == nil && diagnostics == nil
             && (activity == .idle || activity == .copying)
     }
     var canCheckNames: Bool { !busy && preview == nil }
@@ -559,9 +560,7 @@ final class Hub {
         let inventory = drives
         let choice = try await Task.detached(priority: .userInitiated) {
             var macNames = false
-            let target = try TransferPlan.Target(url) { kind, _ in
-                macNames = kind == "apfs" || kind == "hfs"
-            }
+            let target = try TransferPlan.Target(url) { macNames = $0.macNames }
             let path = target.url.path
             let owner = inventory.filter { path == $0.root.path || path.hasPrefix($0.root.path + "/") }
                 .max { $0.root.path.count < $1.root.path.count }
@@ -576,7 +575,7 @@ final class Hub {
     }
 
     func prepare(_ sources: [URL], action: FileAction = .copy) {
-        guard !restoring, !isAdding, !sources.isEmpty, scanTask == nil, preview == nil, diagnostics == nil,
+        guard !restoring, !pausing, !isAdding, !sources.isEmpty, scanTask == nil, preview == nil, diagnostics == nil,
             activity == .idle || (action == .copy && activity == .copying)
         else { return }
         let target = action == .checkNames ? nil : transferTo
@@ -588,6 +587,19 @@ final class Hub {
             error = String(localized: "目标磁盘已改变，请重新选择。")
             return
         }
+        #if FERRY_APP_STORE
+        if let target {
+            choosingFiles = true
+            defer { choosingFiles = false }
+            do { try StoreAccess.directory(target) }
+            catch is CancellationError { return }
+            catch { self.error = error.localizedDescription; return }
+            guard target == transferTo, selected.map({ drive?.sameMount(as: $0) == true }) ?? (drive == nil) else {
+                error = String(localized: "目标磁盘已改变，请重新选择。")
+                return
+            }
+        }
+        #endif
         let id = UUID()
         scanID = id
         Task {
@@ -668,15 +680,26 @@ final class Hub {
             try await Task.detached(priority: .userInitiated) { try journal.add(plan) }.value
             pending.append(plan)
             if pauseCounter == generation && !Task.isCancelled {
-                resume(plan)
+                resume(plan, newlyAdded: true)
             } else {
                 message = String(localized: "任务已保存，可以稍后继续。")
             }
         } catch { self.error = String(localized: "无法保存续传记录。\(error.localizedDescription)") }
     }
-    func resume(_ plan: TransferPlan) {
-        guard diagnostics == nil, activity != .measuring,
+    func resume(_ plan: TransferPlan, newlyAdded: Bool = false) {
+        guard !pausing, diagnostics == nil, activity != .measuring,
               pending.contains(where: { $0.id == plan.id }), active?.id != plan.id else { return }
+        #if FERRY_APP_STORE
+        if !newlyAdded {
+            choosingFiles = true
+            defer { choosingFiles = false }
+            do {
+                try StoreAccess.directory(plan.target.url)
+                try StoreAccess.originals(plan)
+            } catch is CancellationError { return }
+            catch { self.error = error.localizedDescription; return }
+        }
+        #endif
         if !schedule.contains(plan.id) { schedule.append(plan.id) }
         next()
     }
@@ -691,6 +714,7 @@ final class Hub {
         } catch { self.error = error.localizedDescription }
     }
     func pause() {
+        if active != nil { pausing = true }
         pauseCounter &+= 1
         schedule.removeAll()
         scanTask?.cancel()
@@ -710,7 +734,7 @@ final class Hub {
         let journal = journal
         let remember = saveRecovery
         let job = Task.detached(priority: .userInitiated) { [weak self] in
-            try Delivery(
+            try await Delivery(
                 plan, journal: journal, saveRecovery: remember,
                 onProgress: { [weak self] p in
                     Task { @MainActor in
@@ -720,7 +744,7 @@ final class Hub {
                         }
                     }
                 }
-            ).run()
+            ).runCancellable()
         }
         transferTask = job
         Task {
@@ -742,6 +766,7 @@ final class Hub {
             }
             endWaiting(id)
             active = nil
+            pausing = false
             progress = nil
             transferTask = nil
             activity = .idle
@@ -784,6 +809,13 @@ final class Hub {
 
     func chooseRebuild() {
         guard !busy, hasRecovery else { return }
+        #if FERRY_APP_STORE
+        choosingFiles = true
+        do { try StoreAccess.originals(journal.latest().plan) }
+        catch is CancellationError { choosingFiles = false; return }
+        catch { choosingFiles = false; self.error = error.localizedDescription; return }
+        choosingFiles = false
+        #endif
         let folder = NSOpenPanel()
         folder.canChooseFiles = false
         folder.canChooseDirectories = true
@@ -831,6 +863,9 @@ final class Hub {
         let source: VolumeRepair.Source
         let detail: String
         if let drive {
+            #if FERRY_APP_STORE
+            return
+            #else
             guard drive.isNTFS, !drive.unconfirmed else { return }
             guard drive.mode == .readOnly else {
                 error = String(localized: "请先关闭盘上文件，切换到「只读」再检查。")
@@ -843,6 +878,7 @@ final class Hub {
             attempted[drive.id] = .requestWrite
             source = .volume(drive)
             detail = String(localized: "将短暂卸载「\(drive.label)」，只读复制整个分区后重新只读挂载。系统可能要求授权读取。")
+            #endif
         } else {
             let picker = NSOpenPanel()
             picker.canChooseDirectories = false
@@ -906,6 +942,7 @@ final class Hub {
     func showImage(_ file: URL) {
         NSWorkspace.shared.activateFileViewerSelecting([file])
     }
+    #if !FERRY_APP_STORE
     func openImage(_ result: VolumeRepair.Report) {
         guard !busy, !opening, let url=result.image, let stamp=result.imageStamp else { return }
         let op=Task.detached(priority:.userInitiated) {
@@ -915,6 +952,7 @@ final class Hub {
         trackOpening(op, timeout: .seconds(60))
     }
 
+    #endif
     func exportReport() {
         guard let last else { return }
         let panel = NSSavePanel()

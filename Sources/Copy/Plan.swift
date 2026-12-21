@@ -66,12 +66,19 @@ enum Windows {
     private static let devices: Set<String> = ["AUX", "PRN", "NUL", "CON", "CONIN$", "CONOUT$"]
     private static let endings = CharacterSet(charactersIn: " .")
     static func key(_ s: String) -> String {
-        s.precomposedStringWithCanonicalMapping.uppercased()
+        // Swift strings compare canonically. Keep the original normalization
+        // before uppercasing non-ASCII (the order can affect case folding).
+        if s.utf8.allSatisfy({ $0 < 128 }) { return s.uppercased() }
+        return s.precomposedStringWithCanonicalMapping.uppercased()
     }
     static func isReserved(_ s: String) -> Bool {
         // A device name must start with A, C, L, N or P after trimming.
         // Preserve full Unicode case/whitespace handling for the other cases.
         if let c = s.utf8.first, c > 32 && c < 128, !"aclnp".utf8.contains(c | 32) { return false }
+        // Only the part before the first dot can be a device name.
+        // Avoid a Foundation trim and case conversion for common long stems.
+        let bytes = s.utf8.prefix(while: { $0 != 46 })
+        if bytes.count > 7, bytes.allSatisfy({ $0 > 32 && $0 < 128 }) { return false }
         let stem = key(String(s.prefix { $0 != "." }).trimmingCharacters(in: .whitespaces))
         if devices.contains(stem) { return true }
         return stem.count == 4 && (stem.hasPrefix("LPT") || stem.hasPrefix("COM"))
@@ -79,6 +86,17 @@ enum Windows {
     }
 
     static func legal(_ name: String) -> String {
+        // Most camera filenames need no Unicode conversion or replacement.
+        // Use the same device-name check even for otherwise clean ASCII.
+        if let last = name.utf8.last, last != 32, last != 46,
+           name.utf8.allSatisfy({ byte in
+               switch byte {
+               case 0...31, 34, 42, 47, 58, 60, 62, 63, 92, 124, 128...255: false
+               default: true
+               }
+           }) {
+            return isReserved(name) ? "_" + name : name
+        }
         var s = name.precomposedStringWithCanonicalMapping
         if s.rangeOfCharacter(from: invalid) != nil {
             s = s.components(separatedBy: invalid).joined(separator: "_")
@@ -106,22 +124,26 @@ enum Windows {
         var taken: Set<String>
         private var next: [String: Int] = [:]
         private let portable: Bool
-        init(_ existing: [String] = [], portable: Bool = true) {
+        private let caseSensitive: Bool
+        init(_ existing: [String] = [], portable: Bool = true, caseSensitive: Bool = false) {
             self.portable = portable
+            self.caseSensitive = caseSensitive && !portable
             taken = Set(minimumCapacity: existing.count)
-            for name in existing { taken.insert(Windows.key(portable ? Windows.legal(name) : name)) }
+            for name in existing { taken.insert(key(for: portable ? Windows.legal(name) : name)) }
         }
+
+        private func key(for name: String) -> String { caseSensitive ? name : Windows.key(name) }
 
         mutating func allocate(_ original: String, budget: Int) -> String {
             let safe = portable ? Windows.legal(original) : original
             let base = portable ? Windows.fitted(safe, suffix: "", limit: budget) : safe
-            let key = Windows.key(base)
+            let key = key(for: base)
             if taken.insert(key).inserted { return base }
             var index = next[key] ?? 2
             while true {
                 let trial = Windows.fitted(safe, suffix: " (\(index))", limit: portable ? budget : 255, portable: portable)
                 index += 1
-                if taken.insert(Windows.key(trial)).inserted {
+                if taken.insert(self.key(for: trial)).inserted {
                     next[key] = index
                     return trial
                 }
@@ -167,11 +189,21 @@ struct TransferPlan: Codable, Sendable, Identifiable {
             self.folder = 0
             self.requiresContainer = false
         }
-        init(_ destination: URL, detect: (String, fsid_t) -> Void = { _, _ in }) throws {
+        struct Volume {
+            let kind: String
+            let id: fsid_t
+            let cluster: Int64
+            let caseSensitive: Bool
+            var macNames: Bool { kind == "apfs" || kind == "hfs" }
+        }
+
+        init(_ destination: URL, detect: (Volume) -> Void = { _ in }) throws {
             let resolved = try canonical(destination)
             let stamp = try FileStamp.read(resolved)
             guard stamp.directory else { throw DeliveryError(String(localized: "请选择目标文件夹。")) }
-            let values = try resolved.resourceValues(forKeys: [.volumeUUIDStringKey, .volumeIsReadOnlyKey])
+            let values = try resolved.resourceValues(forKeys: [
+                .volumeUUIDStringKey, .volumeIsReadOnlyKey, .volumeSupportsCaseSensitiveNamesKey,
+            ])
             guard values.volumeIsReadOnly != true else { throw DeliveryError(String(localized: "目标磁盘只读，启用写入后再试。")) }
             var fs = statfs()
             guard statfsForPath(resolved.path, &fs) == 0 else { throw DeliveryError.posix(resolved.path) }
@@ -181,7 +213,8 @@ struct TransferPlan: Codable, Sendable, Identifiable {
             let kind = withUnsafeBytes(of: fs.f_fstypename) {
                 String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self)
             }
-            detect(kind, fs.f_fsid)
+            detect(Volume(kind: kind, id: fs.f_fsid, cluster: Int64(fs.f_bsize),
+                          caseSensitive: values.volumeSupportsCaseSensitiveNames == true))
             requiresContainer = kind != "qdntfs" && !hasExclusiveRename(resolved)
             if kind == "qdntfs" {
                 let bsd = String(device.split(separator: "/").last ?? "")
@@ -288,23 +321,27 @@ struct TransferPlan: Codable, Sendable, Identifiable {
     ) throws -> TransferPlan {
         guard !input.isEmpty else { throw DeliveryError(String(localized: "请选择文件或文件夹。")) }
         let fm = FileManager.default
-        var kind = ""
-        let target = try destination.map { try Target($0, detect: { name, _ in kind = name }) } ?? Target.preview
+        var format: Target.Volume?
+        let target = try destination.map { try Target($0) { format = $0 } } ?? Target.preview
         if let expectedTarget, target != expectedTarget {
             throw DeliveryError(String(localized: "目标磁盘已改变，请重新选择。"))
         }
-        let portable = !preferMacNames || (kind != "apfs" && kind != "hfs")
+        let kind = format?.kind ?? ""
+        let cluster = (kind == "msdos" || kind == "exfat") ? max(1, format?.cluster ?? 1) : 1
+        let portable = !preferMacNames || format?.macNames != true
+        let caseSensitive = !portable && format?.caseSensitive == true
         let volume = try destination?.resourceValues(forKeys: [.volumeURLKey]).volume
         let prefix = target.url.pathComponents.dropFirst(volume?.pathComponents.count ?? 1)
         let base = 3 + prefix.reduce(0) { $0 + $1.utf16.count + 1 } + (target.requiresContainer ? 16 : 0)
         var rootScope = Windows.Scope(
             target.requiresContainer
                 ? [] : try destination.map { _ in try fm.contentsOfDirectory(atPath: target.url.path) } ?? [],
-            portable: portable)
+            portable: portable, caseSensitive: caseSensitive)
         var entries: [Item] = []
         var flagged: [Int] = []
         var roots: [String] = []
         var bytes: Int64 = 0
+        var allocated: Int64 = 0
         var files = 0
         var ignored = 0
 
@@ -324,9 +361,12 @@ struct TransferPlan: Codable, Sendable, Identifiable {
                 guard stamp.size <= Int64.max - bytes else { throw DeliveryError(String(localized: "文件总大小超出支持范围。")) }
                 files += 1
                 bytes += stamp.size
+                if cluster > 1 {
+                    allocated = try Self.requiredBytes(after: allocated, adding: stamp.size, cluster: cluster)
+                }
                 return
             }
-            var scope = Windows.Scope(portable: portable)
+            var scope = Windows.Scope(portable: portable, caseSensitive: caseSensitive)
             var children = try DirectoryEntry.read(original, cancelled: cancelled)
             children.sort {
                 $0.name.utf8.lexicographicallyPrecedes($1.name.utf8)
@@ -380,7 +420,7 @@ struct TransferPlan: Codable, Sendable, Identifiable {
         }
         if let free = try destination?.resourceValues(forKeys: [.volumeAvailableCapacityKey])
             .volumeAvailableCapacity,
-            Int64(free) < bytes
+            Int64(free) < max(bytes, allocated)
         {
             throw DeliveryError(String(localized: "可用空间不足，请更换磁盘。"))
         }
@@ -388,6 +428,17 @@ struct TransferPlan: Codable, Sendable, Identifiable {
             id: UUID(), target: target, roots: roots, items: entries, bytes: bytes, files: files,
             ignored: ignored, flagged: flagged,
             englishContainer: target.requiresContainer && Bundle.main.preferredLocalizations.first == "en" ? true : nil)
+    }
+
+    // FAT allocates a whole number of clusters per file. Keep the report
+    // and progress in logical bytes, even when most of each cluster is unused.
+    static func requiredBytes(after total: Int64, adding size: Int64, cluster: Int64) throws -> Int64 {
+        let remainder = size % cluster
+        let padding = remainder == 0 ? 0 : cluster - remainder
+        guard size <= Int64.max - total - padding else {
+            throw DeliveryError(String(localized: "文件总大小超出支持范围。"))
+        }
+        return total + size + padding
     }
 
     static func checkSize(_ size: Int64, on kind: String, path: String) throws {

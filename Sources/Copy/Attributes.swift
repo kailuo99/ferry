@@ -60,7 +60,13 @@ enum Attributes {
                          complete: Bool, published: Bool = false) throws {
         let attrs = try known(source, name: entry.path)
         if !attrs.isEmpty {
+            // macOS can apply quarantine as soon as a sandboxed app creates
+            // the file. Do not rewrite an identical, system-protected value.
+            #if FERRY_APP_STORE
+            let previous = try known(target, name: entry.path)
+            #else
             let previous = complete ? try known(target, name: entry.path) : [:]
+            #endif
             guard attrs.allSatisfy({ previous[$0.key] == nil || previous[$0.key] == $0.value }) else {
                 throw DeliveryError(String(localized: "Mac 文件附加数据未能完整保留 · \(entry.path)"))
             }

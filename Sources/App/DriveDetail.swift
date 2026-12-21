@@ -7,6 +7,8 @@ struct DriveDetail: View {
     @State var health: DriveHealth?
     @State var sample: SpeedTest.Sample?
     @State private var job: Task<SpeedTest.Sample, Error>?
+    @State private var stopping = false
+    @State private var testingWrites = false
     @State private var token: UUID?
     @State private var error: String?
 
@@ -68,7 +70,7 @@ struct DriveDetail: View {
             VStack(alignment: .leading, spacing: 12) {
                 if !blocked || job != nil {
                     HStack(spacing: 0) {
-                        if writing || sample?.write != nil {
+                        if job != nil ? testingWrites : (writing || sample?.write != nil) {
                             metric("写入", rate: sample?.write, symbol: "arrow.down")
                             Divider().frame(height: 42).padding(.horizontal, 20)
                         }
@@ -84,8 +86,8 @@ struct DriveDetail: View {
                     } else if current == nil {
                         Text("请重新连接原磁盘。")
                     } else if job != nil {
-                        Text(job?.isCancelled == true ? String(localized: "正在停止测速…") :
-                            sample?.read != nil || !writing ? String(localized: "正在读取…") : String(localized: "正在写入…"))
+                        Text(stopping ? String(localized: "正在停止测速…") :
+                            sample?.read != nil || !testingWrites ? String(localized: "正在读取…") : String(localized: "正在写入…"))
                     } else if let sample {
                         Text(sample.write == nil ? String(localized: "已读取 \(bytes(Int64(sample.bytes)))，文件未改动。") :
                              String(localized: "128 MiB 回读一致，临时文件已清理。"))
@@ -99,7 +101,10 @@ struct DriveDetail: View {
             HStack {
                 Spacer()
                 if let job {
-                    Button("停止测速") { job.cancel() }.keyboardShortcut(.cancelAction)
+                    Button("停止测速") {
+                        stopping = true
+                        job.cancel()
+                    }.keyboardShortcut(.cancelAction).disabled(stopping)
                 } else {
                     Button("完成") { hub.diagnostics = nil }.keyboardShortcut(.cancelAction)
                     if !blocked {
@@ -134,6 +139,12 @@ struct DriveDetail: View {
 
     private func start() {
         guard job == nil, !blocked, health != nil, hub.activity == .idle else { return }
+        #if FERRY_APP_STORE
+        do { try StoreAccess.directory(disk.root, writing: writing) }
+        catch is CancellationError { return }
+        catch { self.error = error.localizedDescription; return }
+        guard current != nil else { return }
+        #endif
         var file: URL?
         if !writing {
             let panel = NSOpenPanel()
@@ -144,6 +155,8 @@ struct DriveDetail: View {
         }
         let id = UUID(), disk = self.disk
         token = id
+        testingWrites = file == nil
+        stopping = false
         sample = nil
         error = nil
         hub.activity = .measuring

@@ -1,6 +1,7 @@
 import CryptoKit
 import Darwin
 import Foundation
+import os
 
 struct TransferProgress: Sendable {
     enum Phase: Sendable { case copy, verify, validating, publish }
@@ -14,6 +15,7 @@ struct TransferProgress: Sendable {
     let elapsed: TimeInterval
     var phaseElapsed: TimeInterval = 0
     var reusedBytes: Int64 = 0
+    var processedFiles = 0
 
     var bytesPerSecond: Int64? {
         guard phaseElapsed > 0.4, phase == .copy || phase == .verify else { return nil }
@@ -25,7 +27,9 @@ struct TransferProgress: Sendable {
     var fraction: Double {
         // The success report follows validation, publication and journal cleanup.
         if total > 0 { return min(0.99, (Double(bytes) + Double(verified)) / (2 * Double(total))) }
-        return files == 0 ? (phase == .publish ? 0.99 : 0) : min(0.99, Double(checkedFiles) / Double(files))
+        guard files > 0 else { return phase == .publish ? 0.99 : 0 }
+        let written = phase == .copy ? processedFiles : files
+        return min(0.99, (Double(written) + Double(checkedFiles)) / (2 * Double(files)))
     }
 }
 
@@ -114,14 +118,27 @@ struct Journal: Sendable {
         let end = field.upperBound - 1
         var data = Data(header[..<end])
         data.reserveCapacity(header.count + plan.items.count * 224)
-        for start in stride(from: 0, to: plan.items.count, by: batch) {
-            let rows = plan.items[start..<min(start + batch, plan.items.count)]
-            let array = try encoder.encode(Array(rows))
-            guard array.first == UInt8(ascii: "[") && array.last == UInt8(ascii: "]") else {
-                return try encoder.encode(plan)
+        // Encode at most four independent slices at a time. Each encoder owns
+        // its temporary graph. Only the coordinator appends, in plan order.
+        let width = min(4, max(1, ProcessInfo.processInfo.activeProcessorCount))
+        for start in stride(from: 0, to: plan.items.count, by: batch * width) {
+            let count = min(width, (plan.items.count - start + batch - 1) / batch)
+            let parts = OSAllocatedUnfairLock(initialState: [Result<Data, Error>?](repeating: nil, count: count))
+            DispatchQueue.concurrentPerform(iterations: count) { index in
+                let first = start + batch * index
+                let rows = plan.items[first..<min(first + batch, plan.items.count)]
+                let local = JSONEncoder()
+                local.outputFormatting = [.withoutEscapingSlashes]
+                let array = Result { try local.encode(Array(rows)) }
+                parts.withLock { $0[index] = array }
             }
-            if start != 0 { data.append(UInt8(ascii: ",")) }
-            data.append(array.dropFirst().dropLast())
+            for result in parts.withLock({ $0 }) {
+                guard let part = try result?.get(), part.first == UInt8(ascii: "["), part.last == UInt8(ascii: "]") else {
+                    return try encoder.encode(plan)
+                }
+                if data.count > end { data.append(UInt8(ascii: ",")) }
+                data.append(part.dropFirst().dropLast())
+            }
         }
         data.append(header[end...])
         return data
@@ -231,11 +248,13 @@ final class Delivery {
     private var verified: Int64 = 0
     private var reused: Int64 = 0
     private var completed = 0
+    private var processed = 0
     private var chunk = 1 << 20
     private var start = 0.0
     private var phaseStart = 0.0
     private var notified = 0.0
     private var targetFD: Int32 = -1
+    private let cancellation = FileBatch.Cancellation()
 
     init(
         _ plan: TransferPlan, journal: Journal, saveRecovery: Bool = false, expectedContent: Data? = nil,
@@ -262,14 +281,13 @@ final class Delivery {
             .init(
                 phase: phase, file: name, bytes: copied, verified: verified,
                 checkedFiles: completed, total: plan.bytes, files: plan.files, elapsed: now - start,
-                phaseElapsed: now - phaseStart, reusedBytes: reused))
+                phaseElapsed: now - phaseStart, reusedBytes: reused, processedFiles: processed))
     }
 
     private func validate() throws -> (canBatch: Bool, volume: fsid_t) {
-        var kind = ""
-        var volume = fsid_t()
+        var format: TransferPlan.Target.Volume?
         guard !plan.isPreview, !plan.roots.isEmpty, !plan.items.isEmpty,
-            try TransferPlan.Target(plan.target.url, detect: { kind = $0; volume = $1 }) == plan.target
+            try TransferPlan.Target(plan.target.url, detect: { format = $0 }) == plan.target, let format
         else {
             throw DeliveryError(String(localized: "目标位置已改变，请重新连接原磁盘。"))
         }
@@ -277,15 +295,18 @@ final class Delivery {
         var destinations = Set<String>(minimumCapacity: plan.items.count)
         var bytes: Int64 = 0
         var fileCount = 0
+        let kind = format.kind
+        let exactCase = format.macNames && format.caseSensitive
         let fat = kind == "exfat" || kind == "msdos"
         var canBatch = fat || kind == "apfs" || kind == "hfs"
         for item in plan.items {
+            try Task.checkCancellation()
             try TransferPlan.checkSize(item.stamp.size, on: kind, path: item.path)
             // AppleDouble files and their matching data files aren't independent.
             if fat && canBatch && item.leaf.hasPrefix("._") { canBatch = false }
             let parts = item.path.utf8.split(separator: UInt8(ascii: "/"), omittingEmptySubsequences: false)
             guard plan.roots.indices.contains(item.root), item.stamp.size >= 0,
-                destinations.insert(Windows.key(item.path)).inserted,
+                destinations.insert(exactCase ? item.path : Windows.key(item.path)).inserted,
                 !item.path.utf8.contains(0),
                 !parts.contains(where: {
                     $0.isEmpty || $0.elementsEqual(".".utf8) || $0.elementsEqual("..".utf8)
@@ -307,7 +328,7 @@ final class Delivery {
         guard plan.files == fileCount, plan.bytes == bytes, roots.count == plan.roots.count else {
             throw DeliveryError(String(localized: "任务信息不完整。"))
         }
-        return (canBatch, volume)
+        return (canBatch, format.id)
     }
 
     private var io: FileIO { FileIO(targetFD: targetFD, chunk: chunk) }
@@ -346,6 +367,7 @@ final class Delivery {
         var remaining = expected
         var allowCompanions: Bool?
         while true {
+            try Task.checkCancellation()
             errno = 0
             guard let ent = readdir(directory) else {
                 if errno != 0 { throw DeliveryError.posix(path) }
@@ -436,6 +458,15 @@ final class Delivery {
         return false
     }
 
+    func runCancellable() async throws -> TransferReport {
+        let signal = cancellation
+        return try await withTaskCancellationHandler {
+            try run()
+        } onCancel: {
+            signal.request()
+        }
+    }
+
     func run() throws -> TransferReport {
         start = ProcessInfo.processInfo.systemUptime
         try checkpoint()
@@ -475,10 +506,9 @@ final class Delivery {
             // Only read this root. Record it after full source and target verification.
             done += 1
         }
-        if plan.target.identity.hasPrefix("ntfs:") {
-            let tuning = MediaTuning.forMountedTarget(targetFD)
-            if tuning.kind != .unknown { chunk = min(chunk, tuning.transferChunk) }
-        }
+        let ferryNTFS = plan.target.identity.hasPrefix("ntfs:")
+        let tuning = ferryNTFS || (canBatch && plan.files >= 8) ? MediaTuning.forMountedTarget(targetFD) : nil
+        if ferryNTFS, let tuning, tuning.kind != .unknown { chunk = min(chunk, tuning.transferChunk) }
         let a = UnsafeMutableRawPointer.allocate(byteCount: chunk * 2, alignment: 16384)
         defer { a.deallocate() }
         var sums = [SHA256.Digest]()
@@ -490,20 +520,25 @@ final class Delivery {
 
         let items = plan.items
         let staging = plan.destinations(committed: done)
-        let parallel = canBatch && plan.files >= 8
-            && MediaTuning.forMountedTarget(targetFD).kind != .rotating
-        let batches = FileBatch.ranges(items, parallel: parallel)
+        let parallel = canBatch && plan.files >= 8 && tuning?.kind != .rotating
+        // Keep NTFS writes and close barriers serial. Once closed, independent
+        // files on flash can be reopened and hashed in bounded read-only batches.
+        let parallelRead = parallel || (ferryNTFS && plan.files >= 8
+            && (tuning?.kind == .thumbDrive || tuning?.kind == .solidState))
         let small = FileIO(targetFD: targetFD, chunk: FileBatch.chunk)
+        let signal = cancellation
         tick(.copy, items.first!.path, force: true)
-        for batch in batches {
+        for batch in FileBatch.ranges(items, parallel: parallel) {
             try checkpoint()
             let e = items[batch.lowerBound]
             if batch.count > 1 {
                 let results = try FileBatch.map(batch) { [done] index, buffer in
+                    try signal.check()
                     let item = items[index]
                     var saved = 0
                     let sum = try small.copyFile(
                         item, staging.path(item), buffer, published: item.root < done,
+                        checkpoint: signal.check,
                         progress: { _, n in saved += n })
                     return (sum, saved)
                 }
@@ -512,7 +547,8 @@ final class Delivery {
                     copied += items[i].stamp.size
                     reused += Int64(result.1)
                 }
-                tick(.copy, e.path)
+                processed += batch.count
+                tick(.copy, items[batch.upperBound - 1].path)
                 continue
             }
             let published = e.root < done
@@ -532,6 +568,8 @@ final class Delivery {
                         reused += Int64(saved)
                         tick(.copy, e.path)
                     })
+                processed += 1
+                tick(.copy, e.path)
             }
         }
         try checkpoint()
@@ -539,18 +577,20 @@ final class Delivery {
         if let expectedContent, expectedContent != content {
             throw DeliveryError(String(localized: "原件与上次校验的内容不同，未生成恢复副本。"))
         }
+        processed = 0
         tick(.verify, "", force: true)
         let expected = sums
-        for batch in batches {
+        for batch in FileBatch.ranges(items, parallel: parallelRead) {
             let e = items[batch.lowerBound]
             if e.stamp.directory { continue }
             try checkpoint()
             if batch.count > 1 {
                 let start = completed
                 let results = try FileBatch.map(batch) { index, buffer in
+                    try signal.check()
                     let item = items[index]
                     let sum = expected[start + (index - batch.lowerBound)]
-                    let stamp = try small.verify(item, staging.path(item), sum, buffer)
+                    let stamp = try small.verify(item, staging.path(item), sum, buffer, checkpoint: signal.check)
                     return (
                         stamp,
                         TransferReport.File(path: item.path, bytes: item.stamp.size, digest: sum)
@@ -562,7 +602,8 @@ final class Delivery {
                     verified += file.bytes
                 }
                 completed += results.count
-                tick(.verify, e.path)
+                processed = completed
+                tick(.verify, items[batch.upperBound - 1].path)
             } else {
                 let sum = expected[completed]
                 stamps.append(
@@ -571,9 +612,12 @@ final class Delivery {
                         tick(.verify, e.path)
                     })
                 completed += 1
+                processed = completed
+                tick(.verify, e.path)
                 report.append(.init(path: e.path, bytes: e.stamp.size, digest: sum))
             }
         }
+        processed = 0
         tick(.validating, "", force: true)
         var position = 0
         var roots = [FileStamp]()
@@ -614,6 +658,8 @@ final class Delivery {
             guard try FileStamp.read(e.sourcePath) == e.stamp else {
                 throw DeliveryError(String(localized: "源文件已改变 · \(e.path)"))
             }
+            processed = position
+            tick(.validating, e.path)
         }
         try checkpoint()
         guard try TransferPlan.Target(plan.target.url) == plan.target else {
@@ -622,6 +668,7 @@ final class Delivery {
         let container = plan.target.requiresContainer ? try stamp(".")?.inode : nil
         let ready = Ready(id: plan.id, roots: roots, container: container)
         try JSONEncoder().encode(ready).write(to: journal.readyURL(plan.id), options: .atomic)
+        processed = 0
         tick(.publish, "", force: true)
         first.append(items.count)
         position = 0
@@ -641,6 +688,8 @@ final class Delivery {
                         try checkTree(staging.path(e), children[e.path] ?? [])
                     }
                 } else {
+                    processed = position
+                    tick(.publish, e.path)
                     try io.recheck(e, path: staging.path(e), expected: stamps[position])
                     position += 1
                 }

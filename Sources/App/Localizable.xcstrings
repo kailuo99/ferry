@@ -1,6 +1,86 @@
 {
   "sourceLanguage": "zh-Hans",
   "strings": {
+    "请选择“%@”以允许轻渡访问此位置。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请选择“%@”以允许轻渡访问此位置。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select “%@” to allow Ferry to access this location."
+          }
+        }
+      }
+    },
+    "请选中原来的位置，并确认访问权限。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请选中原来的位置，并确认访问权限。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select the original location and check its permissions."
+          }
+        }
+      }
+    },
+    "请重新选择原来的文件或文件夹（共 %lld 项）：%@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请重新选择原来的文件或文件夹（共 %lld 项）：%@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select the original files or folders again (%1$lld items): %2$@"
+          }
+        }
+      }
+    },
+    "隐私政策": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐私政策"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy Policy"
+          }
+        }
+      }
+    },
+    "开源组件源码…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开源组件源码…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Source Code…"
+          }
+        }
+      }
+    },
     "\n原件保留。请选择内置盘上的私密文件夹，需能容纳整个分区。镜像可能包含已删除内容。": {
       "localizations": {
         "zh-Hans": {
@@ -81,18 +161,34 @@
         }
       }
     },
-    "%@/秒 · 已校验 %lld/%lld": {
+    "%@/秒": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@/秒 · 已校验 %lld/%lld"
+            "value": "%@/秒"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@/s · Verified %lld/%lld"
+            "value": "%@/s"
+          }
+        }
+      }
+    },
+    "%lld/%lld 个文件": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld/%lld 个文件"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Files %lld/%lld"
           }
         }
       }
@@ -3413,18 +3509,50 @@
         }
       }
     },
-    "正在完成": {
+    "正在复核": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在完成"
+            "value": "正在复核"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking files"
+          }
+        }
+      }
+    },
+    "正在交付": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在交付"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Finishing"
+          }
+        }
+      }
+    },
+    "正在暂停…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在暂停…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pausing…"
           }
         }
       }

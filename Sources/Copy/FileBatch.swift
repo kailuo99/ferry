@@ -9,6 +9,17 @@ enum FileBatch {
     static let byteLimit = 8 << 20
     private static let width = min(6, max(2, ProcessInfo.processInfo.activeProcessorCount / 2))
 
+    // concurrentPerform workers need an explicit signal. They don't all
+    // inherit the Swift task that owns this transfer.
+    struct Cancellation: Sendable {
+        private let requested = OSAllocatedUnfairLock(initialState: false)
+
+        func request() { requested.withLock { $0 = true } }
+        func check() throws {
+            if requested.withLock({ $0 }) { throw CancellationError() }
+        }
+    }
+
     static func ranges(_ items: [TransferPlan.Item], parallel: Bool) -> some Sequence<Range<Int>> {
         sequence(state: 0) { start -> Range<Int>? in
             guard start < items.count else { return nil }

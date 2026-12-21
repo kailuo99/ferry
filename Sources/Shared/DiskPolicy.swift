@@ -49,7 +49,11 @@ struct MountReceipt: Codable, Sendable, Equatable {
     var warning: String? {
         if hibernated || reason == 4 { return String(localized: "Windows 仍处于休眠状态。请返回 Windows 完全关机后重新接入。") }
         if !logClean || reason == 5 { return String(localized: "NTFS 日志尚未提交。请在 Windows 检查磁盘后安全弹出。") }
+        #if FERRY_APP_STORE
+        if dirty || reason == 3 { return String(localized: "此卷的 NTFS 状态需要由 Windows 处理。") }
+        #else
         if dirty || reason == 3 { return String(localized: "上次未正常卸载。可在本机检查并修复副本，原盘保持只读。") }
+        #endif
         switch reason {
         case 2: return String(localized: "设备或系统限制了写入。请检查写保护开关。")
         case 6: return String(localized: "此卷的 NTFS 状态需要由 Windows 处理。")
