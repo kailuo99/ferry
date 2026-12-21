@@ -4,7 +4,6 @@ import SwiftUI
 @MainActor
 final class FerryDelegate: NSObject, NSApplicationDelegate {
     let hub = Hub()
-    let updates = AppUpdates()
     private var pendingWindow = false
     var openMain: OpenWindowAction? {
         didSet { if pendingWindow { present() } }
@@ -32,12 +31,11 @@ final class FerryDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if case .installing = updates.state { return .terminateCancel }
+        switch hub.activity {
+        case .remounting, .ejecting, .repairing, .measuring, .copying: return .terminateCancel
+        case .idle, .scanning, .checkingNames: break
+        }
         return .terminateNow
-    }
-
-    func applicationWillTerminate(_ notification: Notification) {
-        updates.dismiss()
     }
 }
 
@@ -48,8 +46,8 @@ struct FerryApp: App {
     private var hub: Hub { delegate.hub }
 
     var body: some Scene {
-        Window("轻渡 NTFS", id: "main") {
-            MainWindow(hub: hub, updates: delegate.updates)
+        Window("轻渡", id: "main") {
+            MainWindow(hub: hub)
         }
         .windowResizability(.contentSize)
         .defaultPosition(.center)
@@ -65,10 +63,10 @@ struct FerryApp: App {
             }
         }
         MenuBarExtra {
-            QuickMenu(hub: hub, updates: delegate.updates)
+            QuickMenu(hub: hub)
         } label: {
             Image(systemName: hub.active == nil ? "externaldrive" : "externaldrive.badge.timemachine")
-                .accessibilityLabel("轻渡 NTFS")
+                .accessibilityLabel("轻渡")
         }
         .onChange(of: ObjectIdentifier(delegate), initial: true) {
             delegate.openMain = openWindow
@@ -79,20 +77,19 @@ struct FerryApp: App {
 struct QuickMenu: View {
     @Environment(\.openWindow) private var openWindow
     @Bindable var hub: Hub
-    let updates: AppUpdates
     func present() {
         hub.refresh()
         openWindow(id: "main")
         NSApp.activate()
     }
     var body: some View {
-        if hub.drives.isEmpty { Text(hub.loadID == 0 ? String(localized: "正在查找磁盘…") : String(localized: "未连接 NTFS 磁盘")) }
+        if hub.drives.isEmpty { Text(hub.loadID == 0 ? String(localized: "正在查找磁盘…") : String(localized: "未连接外置磁盘")) }
         ForEach(hub.drives) { disk in
             Button {
                 hub.openDrive(disk)
             } label: {
-                Label("\(disk.label)  ·  \(disk.accessTitle)", systemImage: "folder")
-            }.disabled(hub.opening || hub.activity == .repairing || hub.activity == .updating || hub.changingDrive != nil)
+                Label("\(disk.label)  ·  \(disk.format)  ·  \(disk.accessTitle)", systemImage: "folder")
+            }.disabled(hub.opening || hub.activity == .repairing || hub.changingDrive != nil || hub.diagnostics != nil)
             Button(String(localized: "安全弹出 \(disk.label)")) { hub.change(disk, eject: true) }
                 .disabled(hub.busy || hub.opening || hub.preview != nil)
         }
@@ -101,11 +98,7 @@ struct QuickMenu: View {
             Text(String(localized: "已完成 \(Int(p.fraction * 100))%"))
             Button("暂停传输", action: hub.pause)
         }
-        Button("打开轻渡 NTFS", action: present)
-        Button(updates.canCheck ? String(localized: "检查更新…") : String(localized: "查看更新…")) {
-            present()
-            updates.check()
-        }.disabled(hub.activity == .updating)
+        Button("打开轻渡", action: present)
         Button("退出轻渡") { NSApp.terminate(nil) }.keyboardShortcut("q").disabled(hub.busy)
     }
 }

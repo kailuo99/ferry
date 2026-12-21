@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 func bytes(_ count: Int64) -> String { ByteCountFormatter.string(fromByteCount: count, countStyle: .file) }
-private let ferryTint = Color(
+let ferryTint = Color(
     nsColor: NSColor(name: nil) { appearance in
         appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             ? NSColor(srgbRed: 0.35, green: 0.88, blue: 0.80, alpha: 1)
@@ -12,21 +12,18 @@ private let ferryTint = Color(
 struct MainWindow: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     let hub: Hub
-    let updates: AppUpdates
 
     var body: some View {
-        Dashboard(hub: hub, updates: updates, reduceTransparency: reduceTransparency)
+        Dashboard(hub: hub, reduceTransparency: reduceTransparency)
             .containerBackground(
                 reduceTransparency ? AnyShapeStyle(Color(nsColor: .windowBackgroundColor)) : AnyShapeStyle(.thinMaterial),
                 for: .window)
             .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
-            .disabled(hub.activity == .updating)
     }
 }
 
 struct Dashboard: View {
     @Bindable var hub: Hub
-    var updates = AppUpdates()
     var reduceTransparency = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -47,7 +44,7 @@ struct Dashboard: View {
                 access(disk)
                 actions(disk)
             } else if hub.loadID == 0 {
-                ProgressView("正在查找 NTFS 磁盘…").frame(maxWidth: .infinity, minHeight: 184)
+                ProgressView("正在查找磁盘…").frame(maxWidth: .infinity, minHeight: 184)
             } else {
                 empty
             }
@@ -67,7 +64,6 @@ struct Dashboard: View {
             } else if let message = hub.message {
                 notice(message, symbol: "info.circle")
             }
-            updateNotice
         }
         .padding(.horizontal, 24).padding(.top, 13).padding(.bottom, 20)
         .frame(width: 460)
@@ -108,6 +104,9 @@ struct Dashboard: View {
             }, dismiss: { hub.preview = nil })
         }
         .sheet(isPresented: $about) { aboutView }
+        .sheet(item: $hub.diagnostics) { disk in
+            DriveDetail(hub: hub, disk: disk)
+        }
         .alert("移除传输记录？", isPresented: Binding(get: { forget != nil }, set: { if !$0 { forget = nil } })) {
             Button("取消", role: .cancel) {}
             Button("移除") { if let p = forget { hub.forget(p) } }
@@ -201,7 +200,7 @@ struct Dashboard: View {
         Divider()
         Button("检查 Windows 文件名…") { hub.choose(.checkNames) }.disabled(!hub.canCheckNames)
         Menu("检查与恢复") {
-            if let d = hub.drive, d.mode == .readOnly, d.receipt?.canInspectCopy != false {
+            if let d = hub.drive, d.canInspect {
                 Button(String(localized: "检查「\(d.label)」的副本…")) { hub.chooseRepair(d) }
             }
             Button("检查 NTFS 镜像…") { hub.chooseRepair(nil) }
@@ -209,56 +208,21 @@ struct Dashboard: View {
             if hub.hasRecovery { Button("从原件恢复上次副本…", action: hub.chooseRebuild) }
             Toggle("保留上次传输的恢复记录", isOn: Binding(get: { hub.saveRecovery }, set: hub.remember))
         }.disabled(hub.busy || hub.opening)
-        Button("检查更新…") { updates.check() }.disabled(!updates.canCheck)
-        Button("关于轻渡 NTFS") { about = true }
+        Button("关于轻渡") { about = true }
         Divider()
         Button("退出轻渡") { NSApp.terminate(nil) }.disabled(hub.busy)
     }
 
-    @ViewBuilder private var updateNotice: some View {
-        switch updates.state {
-        case .idle:
-            EmptyView()
-        case .checking, .installing:
-            HStack {
-                ProgressView().controlSize(.small)
-                Text(hub.activity != .updating ? String(localized: "正在检查本地更新…") : String(localized: "正在安装更新并重新打开轻渡…"))
-            }.font(.callout)
-        case .notice(let text):
-            VStack(alignment: .leading, spacing: 8) {
-                Label("检查更新", systemImage: "arrow.triangle.2.circlepath").font(.headline)
-                Text(text).font(.callout).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-                HStack {
-                    Button("选择更新包…", action: updates.choosePackage)
-                    Button("关闭", action: updates.dismiss)
-                }
-            }
-        case .ready(let update):
-            VStack(alignment: .leading, spacing: 8) {
-                Label(String(localized: "轻渡 \(update.next.label) 已就绪"), systemImage: "checkmark.shield")
-                    .font(.headline).foregroundStyle(actionTint)
-                Text(hub.updateBlocker ?? String(localized: "当前为 \(update.current.label)。安装后会重新打开轻渡，暂停的任务会保留。"))
-                    .font(.callout).fixedSize(horizontal: false, vertical: true)
-                HStack {
-                    Button("安装并重启轻渡") { updates.install(on: hub) }
-                        .buttonStyle(.borderedProminent).tint(ferryTint).disabled(hub.updateBlocker != nil)
-                    Button("取消更新", action: updates.dismiss)
-                }
-            }
-        }
-    }
-
     private var empty: some View {
-        let needsSetup = hub.driver == .disabled
-        return VStack(spacing: 9) {
+        VStack(spacing: 9) {
             DiskMark(connected: false).padding(.bottom, 7)
-            Text(needsSetup ? String(localized: "启用 NTFS 读写") : String(localized: "请连接 NTFS 磁盘"))
+            Text("请连接外置磁盘")
                 .font(.system(size: 19, weight: .semibold))
-            Text(needsSetup ? String(localized: "在文件系统扩展中打开「轻渡 NTFS」。") : String(localized: "接入后自动识别，新磁盘默认使用读写模式。"))
+            Text(verbatim: "NTFS  ·  exFAT  ·  FAT32  ·  APFS  ·  HFS+")
                 .font(.callout).foregroundStyle(.secondary)
-            if needsSetup {
-                Button("打开系统设置", action: hub.settings)
-                    .buttonStyle(.glassProminent).tint(actionTint).controlSize(.large).padding(.top, 7)
+            if hub.driver == .disabled {
+                Button("启用 NTFS 读写", action: hub.settings)
+                    .buttonStyle(.glass).controlSize(.regular).padding(.top, 7)
             } else if hub.driver == .unknown {
                 Button("重新检查扩展") { hub.refresh() }.controlSize(.small)
             }
@@ -276,9 +240,9 @@ struct Dashboard: View {
                                 hub.pickDrive(drive.id)
                             } label: {
                                 if drive.id == d.id {
-                                    Label("\(drive.label) · \(drive.bsd)", systemImage: "checkmark")
+                                    Label("\(drive.label) · \(drive.format) · \(drive.bsd)", systemImage: "checkmark")
                                 } else {
-                                    Text("\(drive.label) · \(drive.bsd)")
+                                    Text("\(drive.label) · \(drive.format) · \(drive.bsd)")
                                 }
                             }
                         }
@@ -291,7 +255,7 @@ struct Dashboard: View {
                 } else {
                     driveName(d.label)
                 }
-                Text([d.bus, d.receipt?.storage?.title ?? d.model, "NTFS"].filter { !$0.isEmpty }
+                Text([d.bus, d.receipt?.storage?.title ?? d.model, d.format].filter { !$0.isEmpty }
                     .joined(separator: "  ·  "))
                     .font(.callout).foregroundStyle(.primary.opacity(0.70)).lineLimit(1).truncationMode(.middle)
                     .help("\(d.model)   /dev/\(d.bsd)")
@@ -370,19 +334,25 @@ struct Dashboard: View {
     }
 
     private func actions(_ d: Drive) -> some View {
-        HStack(spacing: 12) {
+        let title = hub.openingDriveID == d.id ? String(localized: "打开中…")
+            : hub.needsFinderSelection(d) ? String(localized: "选择并打开") : String(localized: "在访达中打开")
+        return HStack(spacing: 9) {
             Button { hub.openDrive(d) } label: {
-                Label(hub.opening ? String(localized: "打开中…") : String(localized: "在访达中打开"), systemImage: "folder")
+                Label(title, systemImage: "folder")
                     .frame(maxWidth: .infinity, minHeight: 23)
             }
             .buttonStyle(.glassProminent).tint(actionTint)
             .disabled(hub.opening || hub.changingDrive != nil || hub.activity == .repairing)
-            Button { hub.change(d, eject: true) } label: {
-                Label("安全弹出", systemImage: "eject.fill")
-                    .frame(minWidth: 95, minHeight: 23)
+            Button { hub.diagnostics = d } label: {
+                Label("健康与测速", systemImage: "gauge.with.dots.needle.67percent")
+                    .frame(minHeight: 23)
             }
-            .buttonStyle(.glass).disabled(hub.busy || hub.opening)
-        }.controlSize(.large).fontWeight(.medium)
+            .buttonStyle(.glass).disabled(!hub.canChangeDisk)
+            Button { hub.change(d, eject: true) } label: {
+                Label("弹出", systemImage: "eject.fill").frame(minHeight: 23)
+            }
+            .buttonStyle(.glass).disabled(!hub.canChangeDisk).help("安全弹出").accessibilityLabel("安全弹出")
+        }.controlSize(.large).fontWeight(.medium).lineLimit(1)
     }
 
     @ViewBuilder private func access(_ d: Drive) -> some View {
@@ -398,7 +368,7 @@ struct Dashboard: View {
         } else if let failure = hub.connectionErrors[d.id] {
             status(failure) {
                 Button("重试") {
-                    if d.handled { hub.change(d, to: .readWrite) } else { hub.change(d) }
+                    hub.retryAccess(d)
                 }.disabled(hub.busy || hub.opening)
             }
         } else if let warning = d.receipt?.warning {
@@ -424,7 +394,7 @@ struct Dashboard: View {
                     Button("打开设置", action: hub.settings)
                 }
             }
-        } else if !d.handled && !d.native {
+        } else if d.isNTFS && !d.handled && !d.native {
             status(d.omi ? String(localized: "此盘由 Omi NTFS 管理。") : String(localized: "此盘由其他 NTFS 驱动管理。")) { EmptyView() }
         } else if d.mode == .addOnly {
             status(String(localized: "保留已有文件，新文件写完关闭后锁定。")) { EmptyView() }
@@ -451,8 +421,8 @@ struct Dashboard: View {
                             Text("\(phase(p))  ·  \(Int(p.fraction * 100))%").font(.headline).monospacedDigit()
                             Text(p.file.isEmpty ? active.target.url.lastPathComponent : p.file)
                                 .lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary)
-                            if p.elapsed > 0.4 {
-                                Text(String(localized: "\(bytes(Int64(Double(p.bytes + p.verified) / p.elapsed)))/秒 · 已校验 \(p.checkedFiles)/\(p.files)"))
+                            if let rate = p.bytesPerSecond {
+                                Text(String(localized: "\(bytes(rate))/秒 · 已校验 \(p.checkedFiles)/\(p.files)"))
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                         } else { Text("正在核对文件…") }
@@ -478,7 +448,7 @@ struct Dashboard: View {
                 Spacer(minLength: 0)
                 Menu {
                     Button("选择目标文件夹…", action: hub.chooseDestination)
-                    if hub.destination != nil { Button("回到磁盘根目录") { hub.destination = nil } }
+                    if hub.destination != nil { Button("回到磁盘根目录", action: hub.useRoot) }
                     if hub.destination == nil && hub.drive?.siblings == 0 {
                         Divider()
                         Toggle("校验通过后安全弹出", isOn: $hub.ejectAfter)
@@ -496,7 +466,7 @@ struct Dashboard: View {
         switch p.phase {
         case .copy: return String(localized: "正在复制")
         case .verify: return String(localized: "回读校验")
-        case .publish: return String(localized: "正在完成")
+        case .validating, .publish: return String(localized: "正在完成")
         }
     }
     private func notice(_ text: String, symbol: String, isError: Bool = false) -> some View {
@@ -516,7 +486,7 @@ struct Dashboard: View {
         VStack(spacing: 12) {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 76, height: 76)
                 .accessibilityHidden(true)
-            Text("轻渡 NTFS").font(.title.bold())
+            Text("轻渡").font(.title.bold())
             if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
                 let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
             {
@@ -663,6 +633,9 @@ struct Review: View {
 
     private func reason(_ item: TransferPlan.Item) -> String {
         if item.longPath { return String(localized: "路径过长") }
+        if review.macNames {
+            return String(localized: "名称冲突")
+        }
         if Windows.isReserved(item.sourceName) { return String(localized: "Windows 保留名称") }
         if item.sourceName.hasSuffix(".") || item.sourceName.hasSuffix(" ") { return String(localized: "末尾有空格或句点") }
         if Windows.legal(item.sourceName) != item.sourceName { return String(localized: "含 Windows 不支持的字符") }

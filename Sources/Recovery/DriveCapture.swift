@@ -27,7 +27,7 @@ enum DriveCapture {
     }
 
     private static func matching(_ drive: Drive, unmounted: Bool) throws -> Int64 {
-        guard let session = DASessionCreate(nil), let disk = DADiskCreateFromBSDName(nil, session, drive.bsd),
+        guard drive.isNTFS, let session = DASessionCreate(nil), let disk = DADiskCreateFromBSDName(nil, session, drive.bsd),
             Drive.registryID(disk) == drive.id, let desc = DADiskCopyDescription(disk) as NSDictionary?,
             let size = (desc[kDADiskDescriptionMediaSizeKey] as? NSNumber)?.int64Value, size > 0,
             let whole = DADiskCopyWholeDisk(disk), let bsd = DADiskGetBSDName(whole),
@@ -74,7 +74,7 @@ enum DriveCapture {
             entries.compactMap { ($0["dev-entry"] as? String)?.split(separator: "/").last.map(String.init) })
         guard
             let drive = Drive.list().first(where: {
-                ids.contains($0.bsd) && $0.bus == "Virtual Interface" && $0.model == "Disk Image"
+                $0.isNTFS && ids.contains($0.bsd) && $0.bus == "Virtual Interface" && $0.model == "Disk Image"
                     && $0.kernelReadOnly && $0.hardwareReadOnly
             })
         else { throw DeliveryError(String(localized: "未确认只读挂载状态，请在磁盘工具中检查。")) }
@@ -82,8 +82,8 @@ enum DriveCapture {
     }
 
     static func read(_ drive: Drive, copy: (Int32, Int64) throws -> Void) throws {
-        guard PolicyStore.isDeviceID(drive.bsd), drive.mode == .readOnly,
-            let live = Drive.list().first(where: { $0.id == drive.id && $0.bsd == drive.bsd }),
+        guard PolicyStore.isDeviceID(drive.bsd), drive.canInspect,
+            let live = Drive.list().first(where: { $0.sameMount(as: drive) }),
             live.root == drive.root, live.mode == .readOnly,
             live.receipt?.instance == drive.receipt?.instance,
             live.receipt?.canInspectCopy != false,

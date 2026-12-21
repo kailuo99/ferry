@@ -86,7 +86,7 @@ struct FileIO: Sendable {
             }
             guard output >= 0 else { throw DeliveryError.posix(name) }
         }
-        let hash = StreamHash(size: size, comparing: prefix > 0)
+        let hash = StreamHash(size: size)
         defer { hash.drain() }
         var offset: Int64 = 0
         while offset < size {
@@ -94,7 +94,7 @@ struct FileIO: Sendable {
             let n = min(chunk, Int(size - offset))
             let slot = hash.buffer(buffer, stride: chunk)
             try load(source, slot, offset, n, name)
-            hash.update(slot, count: n)
+            hash.update(slot, count: n, comparingPrefix: offset < prefix)
             let saved = Int(min(Int64(n), max(0, prefix - offset)))
             if saved > 0 {
                 try load(output, second, offset, saved, name)
@@ -106,9 +106,15 @@ struct FileIO: Sendable {
                 try save(output, slot + saved, offset + Int64(saved), n - saved, name)
             }
             offset += Int64(n)
-            progress(n, saved)
+            progress(n, published ? n : saved)
         }
         guard try statOf(source, name) == entry.stamp else { throw changed() }
+        if published {
+            let existing = try openTarget(path, flags: O_RDONLY)
+            defer { close(existing) }
+            _ = try statOf(existing, name, single: true)
+            try Attributes.preserve(source, target: existing, entry: entry, complete: true, published: true)
+        }
         if output >= 0 {
             try Attributes.preserve(source, target: output, entry: entry, complete: previouslyComplete)
             if size >= (1 << 20) && !previouslyComplete, fsync(output) != 0 {

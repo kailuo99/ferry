@@ -113,22 +113,6 @@
         }
       }
     },
-    "%@（%lld）": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@（%lld）"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ (%lld)"
-          }
-        }
-      }
-    },
     "%lld 个文件 · %@": {
       "localizations": {
         "zh-Hans": {
@@ -201,6 +185,38 @@
         }
       }
     },
+    "128 MiB 回读一致，临时文件已清理。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "128 MiB 回读一致，临时文件已清理。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "128 MiB verified. The temporary file was removed."
+          }
+        }
+      }
+    },
+    "FAT 单个文件必须小于 4 GiB，请换用其他格式的磁盘 · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FAT 单个文件必须小于 4 GiB，请换用其他格式的磁盘 · %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FAT files must be smaller than 4 GiB. Choose a different drive format · %@"
+          }
+        }
+      }
+    },
     "Mac 文件附加数据未能完整保留 · %@": {
       "localizations": {
         "zh-Hans": {
@@ -261,6 +277,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "NTFS driver based on TT NTFS Native 0.5.0\n© 2026 TechTag GmbH and contributors\nLicensed under GNU GPL v2, without warranty."
+          }
+        }
+      }
+    },
+    "S.M.A.R.T. 已通过": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "S.M.A.R.T. 已通过"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "S.M.A.R.T. verified"
+          }
+        }
+      }
+    },
+    "S.M.A.R.T. 异常": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "S.M.A.R.T. 异常"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "S.M.A.R.T. failure"
           }
         }
       }
@@ -345,6 +393,22 @@
         }
       }
     },
+    "不支持 S.M.A.R.T.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不支持 S.M.A.R.T."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "S.M.A.R.T. unsupported"
+          }
+        }
+      }
+    },
     "两份 NTFS 元数据无法相互验证。已保留原始数据，请使用 Windows 检查。": {
       "localizations": {
         "zh-Hans": {
@@ -357,6 +421,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "The two copies of NTFS metadata disagree. Original data is intact. Check the drive in Windows."
+          }
+        }
+      }
+    },
+    "交付时副本发生变化，请检查目标文件 · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "交付时副本发生变化，请检查目标文件 · %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The copy changed during delivery. Check the destination file · %@"
           }
         }
       }
@@ -585,6 +665,22 @@
         }
       }
     },
+    "传输已完成，磁盘仍在使用。请稍后手动弹出。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "传输已完成，磁盘仍在使用。请稍后手动弹出。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transfer complete. The drive is still in use. Eject it manually when ready."
+          }
+        }
+      }
+    },
     "传输目录的标记已改变。": {
       "localizations": {
         "zh-Hans": {
@@ -761,6 +857,38 @@
         }
       }
     },
+    "停止测速": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止测速"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop Test"
+          }
+        }
+      }
+    },
+    "健康与测速": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "健康与测速"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Health & Speed"
+          }
+        }
+      }
+    },
     "全部修复并复制": {
       "localizations": {
         "zh-Hans": {
@@ -777,34 +905,18 @@
         }
       }
     },
-    "关于轻渡 NTFS": {
+    "关于轻渡": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "关于轻渡 NTFS"
+            "value": "关于轻渡"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "About Ferry NTFS"
-          }
-        }
-      }
-    },
-    "关闭": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "关闭"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Close"
+            "value": "About Ferry"
           }
         }
       }
@@ -853,6 +965,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Redundant metadata failed verification after writing. Repair stopped."
+          }
+        }
+      }
+    },
+    "写入": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写入"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write"
           }
         }
       }
@@ -1057,22 +1185,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cancel"
-          }
-        }
-      }
-    },
-    "取消更新": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "取消更新"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cancel Update"
           }
         }
       }
@@ -1349,22 +1461,6 @@
         }
       }
     },
-    "在文件系统扩展中打开「轻渡 NTFS」。": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在文件系统扩展中打开「轻渡 NTFS」。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Turn on Ferry NTFS under File System Extensions."
-          }
-        }
-      }
-    },
     "在文件系统扩展中打开「轻渡 NTFS」以启用读写。": {
       "localizations": {
         "zh-Hans": {
@@ -1473,22 +1569,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Eject %@ Safely"
-          }
-        }
-      }
-    },
-    "安装并重启轻渡": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "安装并重启轻渡"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Install and Relaunch Ferry"
           }
         }
       }
@@ -1697,6 +1777,22 @@
         }
       }
     },
+    "已读取 %@，文件未改动。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已读取 %@，文件未改动。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read %@. The file is unchanged."
+          }
+        }
+      }
+    },
     "已跳过 %lld 项，未复制": {
       "localizations": {
         "zh-Hans": {
@@ -1721,38 +1817,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "应用、扩展或系统版本不匹配。": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "应用、扩展或系统版本不匹配。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The app, extension or system versions don’t match."
-          }
-        }
-      }
-    },
-    "应用与文件系统扩展版本不一致。": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "应用与文件系统扩展版本不一致。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The app and file system extension versions don’t match."
           }
         }
       }
@@ -1805,6 +1869,22 @@
         }
       }
     },
+    "开始测速": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始测速"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start Test"
+          }
+        }
+      }
+    },
     "弹出": {
       "localizations": {
         "zh-Hans": {
@@ -1817,54 +1897,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Eject"
-          }
-        }
-      }
-    },
-    "当前为 %@。安装后会重新打开轻渡，暂停的任务会保留。": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "当前为 %@。安装后会重新打开轻渡，暂停的任务会保留。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You’re running %@. Ferry will reopen after installation. Paused transfers will be saved."
-          }
-        }
-      }
-    },
-    "当前为 %@，只能安装构建号更高的新版。": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "当前为 %@，只能安装构建号更高的新版。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You’re running %@. Only a higher build number can be installed."
-          }
-        }
-      }
-    },
-    "当前为 %@，本地 %@ 文件夹中没有更新的应用包。": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "当前为 %@，本地 %@ 文件夹中没有更新的应用包。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You’re running %@. The local “%@” folder has no newer app package."
           }
         }
       }
@@ -2045,18 +2077,50 @@
         }
       }
     },
-    "打开轻渡 NTFS": {
+    "打开超时。点「选择并打开」确认磁盘位置，或从访达侧边栏打开。": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开轻渡 NTFS"
+            "value": "打开超时。点「选择并打开」确认磁盘位置，或从访达侧边栏打开。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open Ferry NTFS"
+            "value": "Opening timed out. Use Choose & Open to confirm the drive, or open it from the Finder sidebar."
+          }
+        }
+      }
+    },
+    "打开超时，已停止等待。请在访达侧边栏打开磁盘，或稍后重试。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开超时，已停止等待。请在访达侧边栏打开磁盘，或稍后重试。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening timed out. Open the drive from the Finder sidebar or try again later."
+          }
+        }
+      }
+    },
+    "打开轻渡": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开轻渡"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Ferry"
           }
         }
       }
@@ -2105,22 +2169,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Authorization channel"
-          }
-        }
-      }
-    },
-    "接入后自动识别，新磁盘默认使用读写模式。": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "接入后自动识别，新磁盘默认使用读写模式。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ferry detects drives automatically. New drives default to Read & Write."
           }
         }
       }
@@ -2205,22 +2253,6 @@
         }
       }
     },
-    "文件系统扩展的描述文件无效或已过期。": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "文件系统扩展的描述文件无效或已过期。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The file system extension’s provisioning profile is invalid or expired."
-          }
-        }
-      }
-    },
     "文件长度发生变化 · %@": {
       "localizations": {
         "zh-Hans": {
@@ -2249,38 +2281,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Partial copy differs from the source. Transfer stopped · %@"
-          }
-        }
-      }
-    },
-    "新版未能打开，原版本保存在 %@，请手动恢复。": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "新版未能打开，原版本保存在 %@，请手动恢复。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The new version couldn’t open. Restore the original version manually from %@."
-          }
-        }
-      }
-    },
-    "新版未能打开，已恢复原版本。%@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "新版未能打开，已恢复原版本。%@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The new version couldn’t open. Ferry restored the original. %@"
           }
         }
       }
@@ -2349,22 +2349,6 @@
         }
       }
     },
-    "无法替换应用，请检查安装目录的写入权限。原版本已保留。": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法替换应用，请检查安装目录的写入权限。原版本已保留。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn’t replace the app. Check the installation folder’s write permissions. The original version is still in place."
-          }
-        }
-      }
-    },
     "无法核实文件清单，已停止。": {
       "localizations": {
         "zh-Hans": {
@@ -2377,22 +2361,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn’t verify the file list. Operation stopped."
-          }
-        }
-      }
-    },
-    "无法检查签名要求。": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法检查签名要求。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn’t check the signing requirements."
           }
         }
       }
@@ -2445,70 +2413,6 @@
         }
       }
     },
-    "无法确认新版的 Developer ID 签名和公证，请检查更新包。": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法确认新版的 Developer ID 签名和公证，请检查更新包。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn’t verify the new version’s Developer ID signature and notarization. Check the update package."
-          }
-        }
-      }
-    },
-    "无法确认磁盘挂载状态，请稍后再试。": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法确认磁盘挂载状态，请稍后再试。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn’t check which drives are mounted. Try again later."
-          }
-        }
-      }
-    },
-    "无法识别当前应用的签名。": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法识别当前应用的签名。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn’t identify the signature of the current app."
-          }
-        }
-      }
-    },
-    "无法识别轻渡的版本号。": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法识别轻渡的版本号。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ferry couldn’t read the version number."
-          }
-        }
-      }
-    },
     "无法读取上次的传输记录。%@": {
       "localizations": {
         "zh-Hans": {
@@ -2521,22 +2425,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn’t read the last transfer record. %@"
-          }
-        }
-      }
-    },
-    "无法读取轻渡更新包，请重新获取。": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法读取轻渡更新包，请重新获取。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ferry couldn’t read the update. Get a fresh copy and try again."
           }
         }
       }
@@ -2749,38 +2637,6 @@
         }
       }
     },
-    "更新内容已改变，请重新检查。": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "更新内容已改变，请重新检查。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The update changed. Check it again."
-          }
-        }
-      }
-    },
-    "更新包解压后超过大小限制。": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "更新包解压后超过大小限制。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The unpacked update exceeds the size limit."
-          }
-        }
-      }
-    },
     "有 %lld 条任务记录无法读取，已保留原始记录。": {
       "localizations": {
         "zh-Hans": {
@@ -2981,18 +2837,18 @@
         }
       }
     },
-    "未能启动新的轻渡进程。": {
+    "未能确认测速文件已清理，请检查磁盘 · %@": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未能启动新的轻渡进程。"
+            "value": "未能确认测速文件已清理，请检查磁盘 · %@"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn’t start the new copy of Ferry."
+            "value": "Couldn’t confirm removal of the test file. Check the drive · %@"
           }
         }
       }
@@ -3013,18 +2869,34 @@
         }
       }
     },
-    "未连接 NTFS 磁盘": {
+    "未获取到 S.M.A.R.T.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未连接 NTFS 磁盘"
+            "value": "未获取到 S.M.A.R.T."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No NTFS drives connected"
+            "value": "S.M.A.R.T. unavailable"
+          }
+        }
+      }
+    },
+    "未连接外置磁盘": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未连接外置磁盘"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No external drives connected"
           }
         }
       }
@@ -3073,22 +2945,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Drop to copy and verify"
-          }
-        }
-      }
-    },
-    "查看更新…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "查看更新…"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "View Update…"
           }
         }
       }
@@ -3333,54 +3189,6 @@
         }
       }
     },
-    "检查更新": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "检查更新"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Check for Updates"
-          }
-        }
-      }
-    },
-    "检查更新…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "检查更新…"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Check for Updates…"
-          }
-        }
-      }
-    },
-    "检查更新包": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "检查更新包"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Check Update"
-          }
-        }
-      }
-    },
     "检测到 Windows 休眠或无法核实关机状态，请返回 Windows 完全关机。": {
       "localizations": {
         "zh-Hans": {
@@ -3457,6 +3265,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Repairing the working copy"
+          }
+        }
+      }
+    },
+    "正在停止测速…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在停止测速…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopping…"
+          }
+        }
+      }
+    },
+    "正在写入…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在写入…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Writing…"
           }
         }
       }
@@ -3573,22 +3413,6 @@
         }
       }
     },
-    "正在安装更新并重新打开轻渡…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在安装更新并重新打开轻渡…"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Installing the update and reopening Ferry…"
-          }
-        }
-      }
-    },
     "正在完成": {
       "localizations": {
         "zh-Hans": {
@@ -3649,22 +3473,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mounting “%@”…"
-          }
-        }
-      }
-    },
-    "正在查找 NTFS 磁盘…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在查找 NTFS 磁盘…"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Looking for NTFS drives…"
           }
         }
       }
@@ -3829,22 +3637,6 @@
         }
       }
     },
-    "正在检查本地更新…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在检查本地更新…"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Checking for local updates…"
-          }
-        }
-      }
-    },
     "正在等待系统访问磁盘。若出现可移动宗卷提示，请核对应用后允许。": {
       "localizations": {
         "zh-Hans": {
@@ -3861,6 +3653,22 @@
         }
       }
     },
+    "正在读取…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading…"
+          }
+        }
+      }
+    },
     "正在读取上次校验记录": {
       "localizations": {
         "zh-Hans": {
@@ -3873,6 +3681,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reading the last verification record"
+          }
+        }
+      }
+    },
+    "正在读取系统报告…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取系统报告…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading the system report…"
           }
         }
       }
@@ -3909,22 +3733,6 @@
         }
       }
     },
-    "此应用包缺少双语资源。请选择构建 13 或更高版本的完整应用包。": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此应用包缺少双语资源。请选择构建 13 或更高版本的完整应用包。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This package lacks language resources. Choose a complete Ferry app package from build 13 or later."
-          }
-        }
-      }
-    },
     "此盘由 Omi NTFS 管理。": {
       "localizations": {
         "zh-Hans": {
@@ -3953,6 +3761,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "Another NTFS driver manages this drive."
+          }
+        }
+      }
+    },
+    "此磁盘只支持读取测速。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此磁盘只支持读取测速。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only a read test is available for this drive."
+          }
+        }
+      }
+    },
+    "测速数据回读不一致，请检查磁盘。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "测速数据回读不一致，请检查磁盘。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The test data didn’t match on read-back. Check this drive."
+          }
+        }
+      }
+    },
+    "测速需至少 160 MiB 可用空间。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "测速需至少 160 MiB 可用空间。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The test requires at least 160 MiB of available space."
           }
         }
       }
@@ -4325,6 +4181,22 @@
         }
       }
     },
+    "磁盘健康": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "磁盘健康"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drive Health"
+          }
+        }
+      }
+    },
     "磁盘处于只读模式": {
       "localizations": {
         "zh-Hans": {
@@ -4597,22 +4469,6 @@
         }
       }
     },
-    "签名、开发团队或应用权限不匹配，已停止更新。": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "签名、开发团队或应用权限不匹配，已停止更新。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Update stopped. The signature, developer team or app permissions don’t match."
-          }
-        }
-      }
-    },
     "系统已只读挂载此盘。请先关闭正在使用的文件。": {
       "localizations": {
         "zh-Hans": {
@@ -4625,6 +4481,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "macOS mounted this drive read-only. Close any open files first."
+          }
+        }
+      }
+    },
+    "系统未报告硬件异常。请继续保留重要文件的独立副本。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系统未报告硬件异常。请继续保留重要文件的独立副本。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The system reports no hardware issues. Keep separate copies of important files."
+          }
+        }
+      }
+    },
+    "系统未接受无缓存请求，结果可能受缓存影响。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系统未接受无缓存请求，结果可能受缓存影响。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The system may have cached the data, affecting these results."
           }
         }
       }
@@ -4709,6 +4597,22 @@
         }
       }
     },
+    "设备或转接器未提供健康数据，无法判断磁盘健康状况。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设备或转接器未提供健康数据，无法判断磁盘健康状况。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The drive or adapter returned no health data. Its condition is unknown."
+          }
+        }
+      }
+    },
     "访问受限，请检查文件权限或磁盘保护模式": {
       "localizations": {
         "zh-Hans": {
@@ -4757,6 +4661,22 @@
         }
       }
     },
+    "请优先取回重要文件，已停用测速。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请优先取回重要文件，已停用测速。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save important files first. Speed tests are disabled."
+          }
+        }
+      }
+    },
     "请先关闭盘上文件，切换到「只读」再检查。": {
       "localizations": {
         "zh-Hans": {
@@ -4769,22 +4689,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Close files on the drive and switch to Read Only before checking."
-          }
-        }
-      }
-    },
-    "请先安全弹出由轻渡挂载的所有磁盘。": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请先安全弹出由轻渡挂载的所有磁盘。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Safely eject all drives mounted by Ferry first."
           }
         }
       }
@@ -4805,22 +4709,6 @@
         }
       }
     },
-    "请将轻渡移到可写的 Mac 本地文件夹后再更新。": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请将轻渡移到可写的 Mac 本地文件夹后再更新。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Move Ferry to a writable folder on this Mac before updating."
-          }
-        }
-      }
-    },
     "请检查连接或重新插入磁盘。": {
       "localizations": {
         "zh-Hans": {
@@ -4837,66 +4725,18 @@
         }
       }
     },
-    "请等待当前操作完成，或先暂停传输。": {
+    "请连接外置磁盘": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请等待当前操作完成，或先暂停传输。"
+            "value": "请连接外置磁盘"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wait for the current operation to finish or pause the transfer first."
-          }
-        }
-      }
-    },
-    "请等待磁盘检查结束后再更新。": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请等待磁盘检查结束后再更新。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wait for the drive check to finish before updating."
-          }
-        }
-      }
-    },
-    "请连接 NTFS 磁盘": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请连接 NTFS 磁盘"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connect an NTFS Drive"
-          }
-        }
-      }
-    },
-    "请退出其他正在运行的轻渡，再检查更新。": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请退出其他正在运行的轻渡，再检查更新。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quit other copies of Ferry before checking for updates."
+            "value": "Connect an external drive"
           }
         }
       }
@@ -4981,6 +4821,22 @@
         }
       }
     },
+    "请选择原磁盘的根目录。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请选择原磁盘的根目录。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select the root of the original drive."
+          }
+        }
+      }
+    },
     "请选择文件或文件夹。": {
       "localizations": {
         "zh-Hans": {
@@ -5013,6 +4869,22 @@
         }
       }
     },
+    "请选择此磁盘上至少 8 MiB 的普通文件。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请选择此磁盘上至少 8 MiB 的普通文件。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select a regular file of at least 8 MiB on this drive."
+          }
+        }
+      }
+    },
     "请选择目标文件夹。": {
       "localizations": {
         "zh-Hans": {
@@ -5029,34 +4901,18 @@
         }
       }
     },
-    "请选择轻渡应用更新包，源码包或其他 ZIP 无法安装。": {
+    "请选择磁盘「%@」的根目录。只在访达中打开，不会复制文件。": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请选择轻渡应用更新包，源码包或其他 ZIP 无法安装。"
+            "value": "请选择磁盘「%@」的根目录。只在访达中打开，不会复制文件。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose the Ferry app update ZIP. Source archives and other ZIP files can’t be installed."
-          }
-        }
-      }
-    },
-    "请选择轻渡的应用 ZIP 包，大小不能超过 64 MB。": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请选择轻渡的应用 ZIP 包，大小不能超过 64 MB。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose a Ferry app ZIP file up to 64 MB."
+            "value": "Select the root of “%@”. Ferry will only open it in Finder. No files will be copied."
           }
         }
       }
@@ -5077,6 +4933,22 @@
         }
       }
     },
+    "请重新连接原磁盘。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请重新连接原磁盘。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconnect the original drive."
+          }
+        }
+      }
+    },
     "读写": {
       "localizations": {
         "zh-Hans": {
@@ -5093,18 +4965,18 @@
         }
       }
     },
-    "读取期间更新包已改变。": {
+    "读取": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取期间更新包已改变。"
+            "value": "读取"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The update package changed while Ferry was reading it."
+            "value": "Read"
           }
         }
       }
@@ -5205,34 +5077,18 @@
         }
       }
     },
-    "轻渡 %@ 已就绪": {
+    "轻渡": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "轻渡 %@ 已就绪"
+            "value": "轻渡"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ferry %@ is ready"
-          }
-        }
-      }
-    },
-    "轻渡 NTFS": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "轻渡 NTFS"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ferry NTFS"
+            "value": "Ferry"
           }
         }
       }
@@ -5317,6 +5173,22 @@
         }
       }
     },
+    "选择并打开": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择并打开"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose & Open"
+          }
+        }
+      }
+    },
     "选择文件或文件夹": {
       "localizations": {
         "zh-Hans": {
@@ -5349,18 +5221,34 @@
         }
       }
     },
-    "选择更新包…": {
+    "选择文件测速…": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选择更新包…"
+            "value": "选择文件测速…"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose Update…"
+            "value": "Test Read Speed…"
+          }
+        }
+      }
+    },
+    "选择此盘上至少 8 MiB 的文件，仅读取前 128 MiB。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择此盘上至少 8 MiB 的文件，仅读取前 128 MiB。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a file of at least 8 MiB on this drive. Reads up to 128 MiB."
           }
         }
       }
@@ -5393,22 +5281,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose Destination Folder…"
-          }
-        }
-      }
-    },
-    "选择轻渡的应用 ZIP 包，无需解压。": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "选择轻渡的应用 ZIP 包，无需解压。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose the Ferry app ZIP file without unzipping it."
           }
         }
       }
@@ -5489,6 +5361,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose a local file."
+          }
+        }
+      }
+    },
+    "顺序写入并回读 128 MiB 临时文件，完成后自动清理。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顺序写入并回读 128 MiB 临时文件，完成后自动清理。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Writes and reads a 128 MiB test file sequentially, then removes it."
           }
         }
       }

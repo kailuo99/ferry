@@ -53,25 +53,29 @@ enum Attributes {
         return selected
     }
 
-    /// Only regular, new temporary files belong to this operation. Compare
-    /// metadata on a recovered, already closed file instead of mutating it.
-    static func preserve(_ source: Int32, target: Int32, entry: TransferPlan.Item, complete: Bool) throws {
+    /// A crash can leave all bytes but only some extended attributes on disk.
+    /// After a full prefix comparison, only create missing keys. Never change
+    /// an existing value on a closed file or modify a published copy.
+    static func preserve(_ source: Int32, target: Int32, entry: TransferPlan.Item,
+                         complete: Bool, published: Bool = false) throws {
         let attrs = try known(source, name: entry.path)
         if !attrs.isEmpty {
-            if !complete {
-                for (key, value) in attrs {
-                    let rc = value.withUnsafeBytes {
-                        fsetxattr(target, key, $0.baseAddress, value.count, 0, 0)
-                    }
-                    guard rc == 0 else { throw DeliveryError(String(localized: "目标无法保存 \(key) · \(entry.path)")) }
+            let previous = complete ? try known(target, name: entry.path) : [:]
+            guard attrs.allSatisfy({ previous[$0.key] == nil || previous[$0.key] == $0.value }) else {
+                throw DeliveryError(String(localized: "Mac 文件附加数据未能完整保留 · \(entry.path)"))
+            }
+            for (key, value) in attrs where !published && previous[key] == nil {
+                let rc = value.withUnsafeBytes {
+                    fsetxattr(target, key, $0.baseAddress, value.count, 0, complete ? XATTR_CREATE : 0)
                 }
+                guard rc == 0 else { throw DeliveryError(String(localized: "目标无法保存 \(key) · \(entry.path)")) }
             }
             let check = try known(target, name: entry.path)
             guard attrs.allSatisfy({ check[$0.key] == $0.value }) else {
                 throw DeliveryError(String(localized: "Mac 文件附加数据未能完整保留 · \(entry.path)"))
             }
         }
-        if !complete {
+        if !complete && !published {
             let ts = timespec(tv_sec: entry.stamp.time, tv_nsec: entry.stamp.nanos)
             _ = futimens(target, [ts, ts])
         }

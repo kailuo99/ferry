@@ -5,7 +5,7 @@
 	<key>CFBundleName</key>
 	<string>$(PRODUCT_NAME)</string>
 	<key>CFBundleDisplayName</key>
-	<string>轻渡 NTFS</string>
+	<string>轻渡</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -29,7 +29,7 @@
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
 	<key>NSRemovableVolumesUsageDescription</key>
-	<string>用于在你选择的移动磁盘上复制并校验文件。</string>
+	<string>用于在你选择的移动磁盘上复制、校验文件和测速。</string>
 	<key>NSDesktopFolderUsageDescription</key>
 	<string>用于读取你选择的文件。</string>
 	<key>NSDocumentsFolderUsageDescription</key>

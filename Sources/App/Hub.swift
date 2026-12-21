@@ -13,13 +13,15 @@ struct TransferReview: Identifiable, Sendable {
     let remaining: TransferPlan?
     let hasRenames: Bool
     let hasLongPaths: Bool
+    let macNames: Bool
     var id: UUID { plan.id }
 
-    init?(plan: TransferPlan, drive: Drive?) throws {
+    init?(plan: TransferPlan, drive: Drive?, macNames: Bool = false) throws {
         let changes = plan.suggestions
         guard plan.isPreview || plan.target.requiresContainer || !changes.isEmpty else { return nil }
         self.plan = plan
         self.drive = drive
+        self.macNames = macNames
         self.changes = changes
         hasRenames = changes.contains(where: \.renamed)
         hasLongPaths = changes.contains(where: \.longPath)
@@ -30,7 +32,7 @@ struct TransferReview: Identifiable, Sendable {
 @MainActor @Observable
 final class Hub {
     enum ExtensionState { case checking, disabled, enabled, unknown }
-    enum Activity { case idle, checkingNames, scanning, copying, remounting, ejecting, repairing, updating }
+    enum Activity { case idle, checkingNames, scanning, copying, remounting, ejecting, repairing, measuring }
     enum FileAction { case copy, checkNames }
     struct Services {
         var policy = PolicyStore.shared
@@ -56,6 +58,7 @@ final class Hub {
     var driver: ExtensionState = .checking
     var activity: Activity = .idle { didSet { resumeDiscoveryIfIdle() } }
     var preview: TransferReview? { didSet { resumeDiscoveryIfIdle() } }
+    var diagnostics: Drive? { didSet { resumeDiscoveryIfIdle() } }
     var pending: [TransferPlan] = []
     var active: TransferPlan?
     var progress: TransferProgress?
@@ -79,11 +82,27 @@ final class Hub {
     private(set) var connectionErrors = [UInt64: String]()
     var isAdding = false { didSet { resumeDiscoveryIfIdle() } }
     var restoring = false { didSet { resumeDiscoveryIfIdle() } }
-    var destination: URL?
+    private struct Folder {
+        let url: URL
+        let target: TransferPlan.Target
+        let owner: Drive?
+        let macNames: Bool
+
+        func matches(_ inventory: [Drive]) -> Bool {
+            guard let owner else { return true }
+            return inventory.contains { $0.sameMount(as: owner) }
+        }
+    }
+    private var folder: Folder?
+    var destination: URL? { folder?.url }
     var loadID = 0
     var opening = false { didSet { resumeDiscoveryIfIdle() } }
+    private(set) var openingDriveID: UInt64?
+    private var finderSelection: Drive?
     private static let waitTip = String(localized: "正在等待系统访问磁盘。若出现可移动宗卷提示，请核对应用后允许。")
-    @ObservationIgnored private var openID: UUID?
+    @ObservationIgnored private var pendingOpen: (id: UUID, drive: Drive?, task: Task<Void, Error>)?
+    @ObservationIgnored private var openTimer: Task<Void, Never>?
+    @ObservationIgnored private var openError: String?
     @ObservationIgnored private var scanID: UUID?
     @ObservationIgnored private var waiting: Set<UUID> = []
     private func showWaiting(_ id: UUID) {
@@ -95,11 +114,11 @@ final class Hub {
         if waiting.isEmpty && message == Self.waitTip { message = nil }
     }
     var drive: Drive? { drives.first { $0.id == selection } ?? drives.first }
-    var busy: Bool { activity != .idle || isAdding || restoring || choosingFiles }
+    var busy: Bool { activity != .idle || isAdding || restoring || choosingFiles || diagnostics != nil }
     var paused: [TransferPlan] { pending.filter { $0.id != active?.id } }
     var transferTo: URL? { destination ?? (drive?.mode != .readOnly ? drive?.root : nil) }
     var canAddFiles: Bool {
-        transferTo != nil && !isAdding && !restoring && !choosingFiles && preview == nil
+        transferTo != nil && !isAdding && !restoring && !choosingFiles && preview == nil && diagnostics == nil
             && (activity == .idle || activity == .copying)
     }
     var canCheckNames: Bool { !busy && preview == nil }
@@ -170,14 +189,6 @@ final class Hub {
 
     var canChangeDisk: Bool { !busy && !opening && preview == nil }
 
-    var updateBlocker: String? {
-        if !canChangeDisk || updatingLogin || active != nil || !schedule.isEmpty {
-            return String(localized: "请等待当前操作完成，或先暂停传输。")
-        }
-        if drives.contains(where: \.handled) { return String(localized: "请先安全弹出由轻渡挂载的所有磁盘。") }
-        return nil
-    }
-
     private func resumeDiscoveryIfIdle() {
         if deferredDiscovery && canChangeDisk {
             deferredDiscovery = false
@@ -212,9 +223,16 @@ final class Hub {
     private func applyInventory(_ entries: [Drive]) {
         let previous = drive
         drives = entries
+        if let disk = finderSelection, !entries.contains(where: { $0.sameMount(as: disk) }) {
+            finderSelection = nil
+            if error == openError { error = nil }
+        }
+        if let request = pendingOpen, let disk = request.drive,
+           !entries.contains(where: { $0.sameMount(as: disk) }) {
+            finishOpening(request.id, failure: String(localized: "磁盘连接已改变，请重新选择。"))
+        }
         if let previous, !entries.contains(where: { $0.sameMount(as: previous) }) {
-            destination = nil
-            ejectAfter = false
+            useRoot()
         }
         if !entries.contains(where: { $0.id == selection }) { selection = entries.first?.id }
         connectionErrors = connectionErrors.filter { id, _ in
@@ -241,8 +259,7 @@ final class Hub {
     func pickDrive(_ id: UInt64) {
         guard canChangeDisk, drives.contains(where: { $0.id == id }) else { return }
         selection = id
-        destination = nil
-        ejectAfter = false
+        useRoot()
         clearResult()
     }
     func clearResult() {
@@ -252,46 +269,111 @@ final class Hub {
         repairReport = nil
         resultAt = nil
     }
-    func openDrive(_ d: Drive) {
-        guard changingDrive == nil, activity != .repairing else { return }
-        reveal(d.root, requiring: d)
+    func needsFinderSelection(_ disk: Drive) -> Bool {
+        finderSelection?.sameMount(as: disk) == true
     }
 
-    // LaunchServices may block while acquiring removable-volume access.
-    // Isolate the invocation itself, not just the preceding inventory lookup.
+    func openDrive(_ d: Drive) {
+        guard changingDrive == nil, activity != .repairing,
+              !opening, !choosingFiles, diagnostics == nil, preview == nil else { return }
+        if needsFinderSelection(d) {
+            choosingFiles = true
+            defer { choosingFiles = false }
+            let panel = NSOpenPanel()
+            panel.canChooseDirectories = true
+            panel.canChooseFiles = false
+            panel.canCreateDirectories = false
+            panel.directoryURL = URL(fileURLWithPath: "/Volumes", isDirectory: true)
+            panel.prompt = String(localized: "选择并打开")
+            panel.message = String(localized: "请选择磁盘「\(d.label)」的根目录。只在访达中打开，不会复制文件。")
+            NSApp.activate()
+            guard panel.runModal() == .OK, let chosen = panel.url else { return }
+            openChosenRoot(chosen, for: d)
+        } else {
+            reveal(d.root, requiring: d)
+        }
+    }
+
+    func openChosenRoot(_ url: URL, for d: Drive) {
+        guard needsFinderSelection(d), url.isFileURL, url.path == d.root.path,
+              drives.contains(where: { $0.sameMount(as: d) }) else {
+            openError = String(localized: "请选择原磁盘的根目录。")
+            error = openError
+            return
+        }
+        reveal(url, requiring: d)
+    }
+
+    // Synchronous NSWorkspace.selectFile(nil, ...) also goes through
+    // LaunchServices and can block a cooperative worker on removable media.
     nonisolated private static func showInFinder(_ url: URL) async throws {
-        let config = NSWorkspace.OpenConfiguration()
-        _ = try await NSWorkspace.shared.open(url, configuration: config)
+        try Task.checkCancellation()
+        _ = try await NSWorkspace.shared.open(url, configuration: .init())
     }
     func reveal(_ url: URL, requiring drive: Drive? = nil) {
-        guard !opening, activity != .updating else { return }
+        guard !opening else { return }
         let op = Task.detached(priority: .userInitiated) {
-            if let drive, !Drive.list().contains(where: { $0.id == drive.id && $0.root == url }) {
+            if let drive, drive.root.path != url.path || !Drive.list().contains(where: { $0.sameMount(as: drive) }) {
                 throw DeliveryError(String(localized: "磁盘已断开。"))
             }
             try await Hub.showInFinder(url)
         }
-        trackOpening(op)
+        trackOpening(op, drive: drive)
     }
-    func trackOpening(_ op: Task<Void, Error>) {
-        let id = UUID()
-        openID = id
+
+    func trackOpening(_ op: Task<Void, Error>, drive: Drive? = nil, timeout: Duration = .seconds(8)) {
+        guard !opening else { op.cancel(); return }
+        if error == openError { error = nil }
+        openError = nil
+        let id = UUID(), start = ContinuousClock.now
+        pendingOpen = (id, drive, op)
         opening = true
-        Task {
-            try? await Task.sleep(for: .seconds(2))
-            if openID == id { showWaiting(id) }
+        // A system call may ignore cancellation. The UI deadline must not
+        // wait for the worker to return, even when the volume disappears.
+        openTimer = Task { [weak self] in
+            do {
+                try await Task.sleep(until: start + min(timeout, .milliseconds(250)), clock: .continuous)
+                if self?.pendingOpen?.id == id { self?.openingDriveID = drive?.id }
+                if timeout > .seconds(2) {
+                    try await Task.sleep(until: start + .seconds(2), clock: .continuous)
+                    if self?.pendingOpen?.id == id { self?.showWaiting(id) }
+                }
+                try await Task.sleep(until: start + timeout, clock: .continuous)
+            } catch { return }
+            let text = drive == nil
+                ? String(localized: "打开超时，已停止等待。请在访达侧边栏打开磁盘，或稍后重试。")
+                : String(localized: "打开超时。点「选择并打开」确认磁盘位置，或从访达侧边栏打开。")
+            self?.finishOpening(id, failure: text)
         }
-        Task {
-            defer {
-                endWaiting(id)
-                opening = false
-                openID = nil
-            }
-            do { try await op.value } catch {
-                self.error = String(localized: "打开失败。") + error.localizedDescription
-                refresh()
+        Task { [weak self] in
+            do {
+                try await op.value
+                self?.finishOpening(id)
+            } catch {
+                guard self?.pendingOpen?.id == id else { return }
+                self?.finishOpening(id, failure: String(localized: "打开失败。") + error.localizedDescription)
+                self?.refresh()
             }
         }
+    }
+
+    private func finishOpening(_ id: UUID, failure: String? = nil) {
+        guard let request = pendingOpen, request.id == id else { return }
+        pendingOpen = nil
+        openTimer?.cancel()
+        openTimer = nil
+        if let d = request.drive, drives.contains(where: { $0.sameMount(as: d) }) {
+            if failure != nil { finderSelection = d }
+            else if needsFinderSelection(d) { finderSelection = nil }
+        }
+        if let failure {
+            request.task.cancel()
+            openError = failure
+            error = failure
+        }
+        endWaiting(id)
+        openingDriveID = nil
+        opening = false
     }
 
     func settings() {
@@ -301,7 +383,7 @@ final class Hub {
         }
     }
     func login(_ value: Bool) {
-        guard !updatingLogin, activity != .updating else { return }
+        guard !updatingLogin else { return }
         loginStatus = services.loginStatus()
         if value && loginStatus == .requiresApproval {
             services.loginSettings()
@@ -344,8 +426,26 @@ final class Hub {
         change(disk, to: mode)
     }
 
+    func retryAccess(_ d: Drive) {
+        guard canChangeDisk, connectionErrors[d.id] != nil, drive?.sameMount(as: d) == true,
+              let store = services.policy else { return }
+        // A failed handoff can leave a newly managed, system-read-only mount.
+        // Retry only a still-eligible automatic action, never a manual opt-in.
+        guard let action = d.defaultAction(policy: store) else {
+            connectionErrors[d.id] = nil
+            refresh()
+            return
+        }
+        change(d, to: action == .requestWrite ? .readWrite : nil, automatic: true)
+    }
+
     func change(_ d: Drive, to mode: AccessMode? = nil, eject: Bool = false, automatic: Bool = false) {
         guard canChangeDisk else { return }
+        guard eject || d.native || d.handled else { return }
+        if eject && d.siblings != 0 {
+            error = String(localized: "同一设备还有其他分区，请从访达弹出整个设备。")
+            return
+        }
         if !automatic { error = nil; message = nil }
         connectionErrors[d.id] = nil
         attempted[d.id] = automatic && d.native ? .remount : .requestWrite
@@ -376,7 +476,7 @@ final class Hub {
                 }
                 try await services.change(d, eject)
                 if eject {
-                    if selection == d.id { destination = nil; ejectAfter = false }
+                    if selection == d.id { useRoot() }
                     message = String(localized: "\(d.label) 已安全弹出。")
                 } else {
                     let current = try await mountedAgain(d)
@@ -385,8 +485,7 @@ final class Hub {
                     }
                     if !automatic {
                         selection = d.id
-                        destination = nil
-                        ejectAfter = false
+                        useRoot()
                     }
                 }
             } catch {
@@ -437,31 +536,58 @@ final class Hub {
     func chooseDestination() {
         guard !busy, let selected = drive, selected.mode != .readOnly else { return }
         choosingFiles = true
-        defer { choosingFiles = false }
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
         panel.directoryURL = destination ?? selected.root
         panel.prompt = String(localized: "选择目标位置")
-        if panel.runModal() == .OK, let url = panel.url {
-            guard drive?.sameMount(as: selected) == true else {
-                error = String(localized: "磁盘已改变，请重新选择。")
-                return
-            }
-            destination = url
-            ejectAfter = false
-            clearResult()
+        guard panel.runModal() == .OK, let url = panel.url else { choosingFiles = false; return }
+        Task {
+            defer { choosingFiles = false }
+            do { try await setDestination(url, for: selected) }
+            catch { self.error = error.localizedDescription }
         }
     }
 
+    func useRoot() {
+        folder = nil
+        ejectAfter = false
+    }
+
+    func setDestination(_ url: URL, for selected: Drive?) async throws {
+        let inventory = drives
+        let choice = try await Task.detached(priority: .userInitiated) {
+            var macNames = false
+            let target = try TransferPlan.Target(url) { kind, _ in
+                macNames = kind == "apfs" || kind == "hfs"
+            }
+            let path = target.url.path
+            let owner = inventory.filter { path == $0.root.path || path.hasPrefix($0.root.path + "/") }
+                .max { $0.root.path.count < $1.root.path.count }
+            return Folder(url: url, target: target, owner: owner, macNames: macNames)
+        }.value
+        guard selected.map({ drive?.sameMount(as: $0) == true }) ?? true, choice.matches(drives) else {
+            throw DeliveryError(String(localized: "磁盘已改变，请重新选择。"))
+        }
+        folder = choice
+        ejectAfter = false
+        clearResult()
+    }
+
     func prepare(_ sources: [URL], action: FileAction = .copy) {
-        guard !restoring, !isAdding, !sources.isEmpty, scanTask == nil, preview == nil,
+        guard !restoring, !isAdding, !sources.isEmpty, scanTask == nil, preview == nil, diagnostics == nil,
             activity == .idle || (action == .copy && activity == .copying)
         else { return }
         let target = action == .checkNames ? nil : transferTo
         guard action == .checkNames || target != nil else { return }
         let selected = action == .checkNames ? nil : drive
+        let choice = action == .checkNames ? nil : folder
+        let macNames = selected != nil && (choice?.macNames ?? (selected?.fs == "apfs" || selected?.fs == "hfs"))
+        guard choice?.matches(drives) != false else {
+            error = String(localized: "目标磁盘已改变，请重新选择。")
+            return
+        }
         let id = UUID()
         scanID = id
         Task {
@@ -479,8 +605,9 @@ final class Hub {
             }
         }
         let scan = Task.detached(priority: .userInitiated) {
-            let plan = try TransferPlan.prepare(sources, to: target, cancelled: { Task.isCancelled })
-            return (plan, try TransferReview(plan: plan, drive: selected))
+            let plan = try TransferPlan.prepare(sources, to: target, preferMacNames: macNames, expectedTarget: choice?.target,
+                                                cancelled: { Task.isCancelled })
+            return (plan, try TransferReview(plan: plan, drive: selected, macNames: macNames))
         }
         scanTask = Task {
             defer {
@@ -500,7 +627,7 @@ final class Hub {
                 if let selected, target != nil {
                     let live = await services.inventory()
                     try Task.checkCancellation()
-                    guard live.contains(where: { $0.sameMount(as: selected) }),
+                    guard choice?.matches(live) != false, live.contains(where: { $0.sameMount(as: selected) }),
                         drive?.sameMount(as: selected) == true, target == transferTo else {
                         throw DeliveryError(String(localized: "目标磁盘已改变，未开始传输。"))
                     }
@@ -517,7 +644,7 @@ final class Hub {
     func confirm(_ review: TransferReview, skipIssues: Bool = false) async {
         guard preview?.id == review.id, !review.plan.isPreview,
             let plan = skipIssues ? review.remaining : review.plan else { return }
-        if let disk = review.drive, drive?.sameMount(as: disk) != true {
+        if let disk = review.drive, drive?.sameMount(as: disk) != true || folder?.matches(drives) == false {
             preview = nil
             error = String(localized: "目标磁盘已改变，未开始传输。")
             return
@@ -548,7 +675,8 @@ final class Hub {
         } catch { self.error = String(localized: "无法保存续传记录。\(error.localizedDescription)") }
     }
     func resume(_ plan: TransferPlan) {
-        guard activity != .updating, pending.contains(where: { $0.id == plan.id }), active?.id != plan.id else { return }
+        guard diagnostics == nil, activity != .measuring,
+              pending.contains(where: { $0.id == plan.id }), active?.id != plan.id else { return }
         if !schedule.contains(plan.id) { schedule.append(plan.id) }
         next()
     }
@@ -623,10 +751,15 @@ final class Hub {
             }
             if last != nil, !isAdding, pending.isEmpty, scanTask == nil, preview == nil, ejectAfter,
                 let d = drive,
-                plan.target.url.path == d.root.path && d.siblings == 0
+                plan.target.url.path == d.root.path
             {
                 ejectAfter = false
-                change(d, eject: true)
+                if canChangeDisk && d.siblings == 0 {
+                    change(d, eject: true)
+                } else {
+                    message = String(localized: "传输已完成，磁盘仍在使用。请稍后手动弹出。")
+                    refresh()
+                }
             } else {
                 refresh()
             }
@@ -698,6 +831,7 @@ final class Hub {
         let source: VolumeRepair.Source
         let detail: String
         if let drive {
+            guard drive.isNTFS, !drive.unconfirmed else { return }
             guard drive.mode == .readOnly else {
                 error = String(localized: "请先关闭盘上文件，切换到「只读」再检查。")
                 return
@@ -778,7 +912,7 @@ final class Hub {
             let volume=try DriveCapture.attachReadOnly(url,expected:stamp)
             try await Hub.showInFinder(volume.root)
         }
-        trackOpening(op)
+        trackOpening(op, timeout: .seconds(60))
     }
 
     func exportReport() {

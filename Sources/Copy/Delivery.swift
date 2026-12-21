@@ -3,7 +3,7 @@ import Darwin
 import Foundation
 
 struct TransferProgress: Sendable {
-    enum Phase: Sendable { case copy, verify, publish }
+    enum Phase: Sendable { case copy, verify, validating, publish }
     let phase: Phase
     let file: String
     let bytes: Int64
@@ -12,10 +12,20 @@ struct TransferProgress: Sendable {
     let total: Int64
     let files: Int
     let elapsed: TimeInterval
+    var phaseElapsed: TimeInterval = 0
+    var reusedBytes: Int64 = 0
+
+    var bytesPerSecond: Int64? {
+        guard phaseElapsed > 0.4, phase == .copy || phase == .verify else { return nil }
+        let count = phase == .copy ? bytes - reusedBytes : verified
+        guard count > 0 else { return nil }
+        return Int64(min(Double(Int64.max).nextDown, Double(count) / phaseElapsed))
+    }
 
     var fraction: Double {
-        if total > 0 { return (Double(bytes) + Double(verified)) / (2 * Double(total)) }
-        return files == 0 ? (phase == .publish ? 1 : 0) : Double(checkedFiles) / Double(files)
+        // The success report follows validation, publication and journal cleanup.
+        if total > 0 { return min(0.99, (Double(bytes) + Double(verified)) / (2 * Double(total))) }
+        return files == 0 ? (phase == .publish ? 0.99 : 0) : min(0.99, Double(checkedFiles) / Double(files))
     }
 }
 
@@ -141,9 +151,11 @@ struct Journal: Sendable {
     func publication(_ plan: TransferPlan) throws -> Publication {
         try Publication(url: countURL(plan.id), limit: plan.roots.count)
     }
+    func readyURL(_ id: UUID) -> URL { base.appendingPathComponent(id.uuidString + ".ready") }
     func forget(_ id: UUID) throws {
         try FileManager.default.removeItem(at: planURL(id))
         try? FileManager.default.removeItem(at: countURL(id))
+        try? FileManager.default.removeItem(at: readyURL(id))
     }
 }
 
@@ -207,7 +219,7 @@ private func hexDigest(_ digest: SHA256.Digest) -> String {
 }
 
 /// Single coordinator. Contiguous transfers use one writer. A bounded
-/// number of small, independent files can run in parallel on local SSDs.
+/// number of small, independent files can run in parallel on local volumes.
 final class Delivery {
     let plan: TransferPlan
     let journal: Journal
@@ -221,6 +233,7 @@ final class Delivery {
     private var completed = 0
     private var chunk = 1 << 20
     private var start = 0.0
+    private var phaseStart = 0.0
     private var notified = 0.0
     private var targetFD: Int32 = -1
 
@@ -244,15 +257,19 @@ final class Delivery {
         let now = ProcessInfo.processInfo.systemUptime
         guard force || now - notified > 0.10 else { return }
         notified = now
+        if force { phaseStart = now }
         progress(
             .init(
                 phase: phase, file: name, bytes: copied, verified: verified,
-                checkedFiles: completed, total: plan.bytes, files: plan.files, elapsed: now - start))
+                checkedFiles: completed, total: plan.bytes, files: plan.files, elapsed: now - start,
+                phaseElapsed: now - phaseStart, reusedBytes: reused))
     }
 
-    private func validate() throws {
+    private func validate() throws -> (canBatch: Bool, volume: fsid_t) {
+        var kind = ""
+        var volume = fsid_t()
         guard !plan.isPreview, !plan.roots.isEmpty, !plan.items.isEmpty,
-            try TransferPlan.Target(plan.target.url) == plan.target
+            try TransferPlan.Target(plan.target.url, detect: { kind = $0; volume = $1 }) == plan.target
         else {
             throw DeliveryError(String(localized: "目标位置已改变，请重新连接原磁盘。"))
         }
@@ -260,7 +277,12 @@ final class Delivery {
         var destinations = Set<String>(minimumCapacity: plan.items.count)
         var bytes: Int64 = 0
         var fileCount = 0
+        let fat = kind == "exfat" || kind == "msdos"
+        var canBatch = fat || kind == "apfs" || kind == "hfs"
         for item in plan.items {
+            try TransferPlan.checkSize(item.stamp.size, on: kind, path: item.path)
+            // AppleDouble files and their matching data files aren't independent.
+            if fat && canBatch && item.leaf.hasPrefix("._") { canBatch = false }
             let parts = item.path.utf8.split(separator: UInt8(ascii: "/"), omittingEmptySubsequences: false)
             guard plan.roots.indices.contains(item.root), item.stamp.size >= 0,
                 destinations.insert(Windows.key(item.path)).inserted,
@@ -285,6 +307,7 @@ final class Delivery {
         guard plan.files == fileCount, plan.bytes == bytes, roots.count == plan.roots.count else {
             throw DeliveryError(String(localized: "任务信息不完整。"))
         }
+        return (canBatch, volume)
     }
 
     private var io: FileIO { FileIO(targetFD: targetFD, chunk: chunk) }
@@ -354,12 +377,47 @@ final class Delivery {
     // instead of risking a replacement. A visible marker remains until verification.
     private var marker: String { plan.markerName }
 
-    private func reserveContainer() throws {
-        let made = mkdirat(targetFD, plan.containerName, 0o700) == 0
-        if !made && errno != EEXIST { throw DeliveryError.posix(plan.containerName) }
+    /// The rename and the local .count append are on different volumes. Save
+    /// the verified roots before the first rename so we can identify the one
+    /// in-flight root after a crash. A name alone is never proof of ownership.
+    private struct Ready: Codable {
+        let id: UUID
+        let roots: [FileStamp]
+        let container: UInt64?
+    }
+
+    private func readyRecord() throws -> Ready? {
+        let url = journal.readyURL(plan.id)
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        let record = try JSONDecoder().decode(Ready.self, from: Data(contentsOf: url))
+        guard record.id == plan.id, record.roots.count == plan.roots.count,
+              (record.container != nil) == plan.target.requiresContainer else {
+            throw DeliveryError(String(localized: "任务进度异常，已停止。"))
+        }
+        return record
+    }
+
+    private func stamp(_ path: String) throws -> FileStamp? {
+        var info = stat()
+        guard fstatat(targetFD, path, &info, AT_SYMLINK_NOFOLLOW) == 0 else {
+            if errno == ENOENT { return nil }
+            throw DeliveryError.posix(path)
+        }
+        return try FileStamp(info, name: path)
+    }
+
+    private func reserveContainer(_ ready: Ready?) throws -> Bool {
+        let made = ready == nil && mkdirat(targetFD, plan.containerName, 0o700) == 0
+        if ready == nil && !made && errno != EEXIST { throw DeliveryError.posix(plan.containerName) }
         let folder = try io.openTarget(plan.containerName, flags: O_RDONLY | O_DIRECTORY)
         close(targetFD)
         targetFD = folder
+        if let ready {
+            guard try stamp(".")?.inode == ready.container else {
+                throw DeliveryError(String(localized: "无法确认传输目录。"))
+            }
+            if try stamp(marker) == nil { return true }
+        }
         let flags: Int32 = made ? O_CREAT | O_EXCL | O_WRONLY : O_RDONLY
         let fd = try io.openTarget(marker, flags: flags)
         defer { close(fd) }
@@ -375,16 +433,17 @@ final class Delivery {
             }
             guard expected == token else { throw DeliveryError(String(localized: "传输目录的标记已改变。")) }
         }
+        return false
     }
 
     func run() throws -> TransferReport {
         start = ProcessInfo.processInfo.systemUptime
         try checkpoint()
         guard targetFD == -1 && copied == 0 && completed == 0 else { throw DeliveryError(String(localized: "请重新打开任务。")) }
-        try validate()
+        let (canBatch, volume) = try validate()
         let publication = try journal.publication(plan)
         defer { withExtendedLifetime(publication) {} }
-        let done = publication.committed
+        var done = publication.committed
         guard !plan.target.requiresContainer || done == 0 else { throw DeliveryError(String(localized: "任务进度异常。")) }
         let activity = ProcessInfo.processInfo.beginActivity(
             options: [.idleSystemSleepDisabled, .userInitiated],
@@ -396,10 +455,26 @@ final class Delivery {
             close(targetFD)
             targetFD = -1
         }
-        guard try io.statOf(targetFD, String(localized: "目标位置")).inode == plan.target.folder else {
+        // Different volume roots often share the same inode. Pin the mount
+        // checked by validate() across the gap before opening the directory.
+        var live = statfs()
+        guard fstatfs(targetFD, &live) == 0, live.f_fsid.val == volume.val,
+              try io.statOf(targetFD, String(localized: "目标位置")).inode == plan.target.folder else {
             throw DeliveryError(String(localized: "目标位置已改变。"))
         }
-        if plan.target.requiresContainer { try reserveContainer() }
+        let previous = try readyRecord()
+        var containerDelivered = false
+        if plan.target.requiresContainer {
+            containerDelivered = try reserveContainer(previous)
+            if containerDelivered { done = plan.roots.count }
+        } else if let previous, done < plan.roots.count,
+                  try stamp(StagingName.make(plan.id, done)) == nil {
+            guard try stamp(plan.roots[done]) == previous.roots[done] else {
+                throw DeliveryError(String(localized: "任务进度异常，已停止。"))
+            }
+            // Only read this root. Record it after full source and target verification.
+            done += 1
+        }
         if plan.target.identity.hasPrefix("ntfs:") {
             let tuning = MediaTuning.forMountedTarget(targetFD)
             if tuning.kind != .unknown { chunk = min(chunk, tuning.transferChunk) }
@@ -415,10 +490,8 @@ final class Delivery {
 
         let items = plan.items
         let staging = plan.destinations(committed: done)
-        let parallel =
-            plan.files >= 8 && !plan.target.requiresContainer
-            && !plan.target.identity.hasPrefix("ntfs:")
-            && (try? plan.target.url.resourceValues(forKeys: [.volumeIsInternalKey]).volumeIsInternal) == true
+        let parallel = canBatch && plan.files >= 8
+            && MediaTuning.forMountedTarget(targetFD).kind != .rotating
         let batches = FileBatch.ranges(items, parallel: parallel)
         let small = FileIO(targetFD: targetFD, chunk: FileBatch.chunk)
         tick(.copy, items.first!.path, force: true)
@@ -426,7 +499,7 @@ final class Delivery {
             try checkpoint()
             let e = items[batch.lowerBound]
             if batch.count > 1 {
-                let results = try FileBatch.map(batch) { index, buffer in
+                let results = try FileBatch.map(batch) { [done] index, buffer in
                     let item = items[index]
                     var saved = 0
                     let sum = try small.copyFile(
@@ -501,12 +574,35 @@ final class Delivery {
                 report.append(.init(path: e.path, bytes: e.stamp.size, digest: sum))
             }
         }
+        tick(.validating, "", force: true)
         var position = 0
+        var roots = [FileStamp]()
+        var first = [Int]()
+        roots.reserveCapacity(plan.roots.count)
+        first.reserveCapacity(plan.roots.count + 1)
         var children = [String: Set<String>]()
-        for e in plan.items {
+        for (index, e) in items.enumerated() {
             try checkpoint()
             let path = e.path.utf8
-            if e.root >= done, let slash = path.lastIndex(of: UInt8(ascii: "/")) {
+            if e.path == plan.roots[e.root] {
+                guard e.root == roots.count else {
+                    throw DeliveryError(String(localized: "任务顺序异常。"))
+                }
+                if e.stamp.directory {
+                    guard let dir = try stamp(staging.path(e)), dir.directory else {
+                        throw DeliveryError(String(localized: "暂存文件已改变 · \(e.path)"))
+                    }
+                    roots.append(dir)
+                } else {
+                    // Reuse the exact identity captured during read-back. Both
+                    // the preflight and the handoff compare against this stamp.
+                    roots.append(stamps[position])
+                }
+                first.append(index)
+            } else if e.root != roots.count - 1 {
+                throw DeliveryError(String(localized: "任务顺序异常。"))
+            }
+            if e.root >= publication.committed, let slash = path.lastIndex(of: UInt8(ascii: "/")) {
                 let parent = String(decoding: path[..<slash], as: UTF8.self)
                 let child = String(decoding: path[path.index(after: slash)...], as: UTF8.self)
                 children[parent, default: []].insert(child)
@@ -519,33 +615,60 @@ final class Delivery {
                 throw DeliveryError(String(localized: "源文件已改变 · \(e.path)"))
             }
         }
-        for directory in plan.items where directory.stamp.directory && directory.root >= done {
-            try checkpoint()
-            try checkTree(staging.path(directory), children[directory.path] ?? [])
-        }
         try checkpoint()
         guard try TransferPlan.Target(plan.target.url) == plan.target else {
             throw DeliveryError(String(localized: "磁盘身份发生变化。"))
         }
+        let container = plan.target.requiresContainer ? try stamp(".")?.inode : nil
+        let ready = Ready(id: plan.id, roots: roots, container: container)
+        try JSONEncoder().encode(ready).write(to: journal.readyURL(plan.id), options: .atomic)
         tick(.publish, "", force: true)
-        if plan.target.requiresContainer {
-            try checkTree(".", Set(plan.roots + [marker]))
-            guard unlinkat(targetFD, marker, 0) == 0 else { throw DeliveryError.posix(marker) }
-        } else {
-            for entry in plan.items where entry.root >= done && entry.path == plan.roots[entry.root] {
-                try checkpoint()
-                guard entry.root == publication.committed else { throw DeliveryError(String(localized: "任务顺序异常。")) }
-                let stagedName = staging.path(entry)
+        first.append(items.count)
+        position = 0
+        // Check each tree immediately before its own handoff, including any
+        // root that moved before the last checkpoint could be recorded.
+        for root in roots.indices {
+            if root >= publication.committed { try checkpoint() }
+            let entry = items[first[root]]
+            let stagedName = staging.path(entry)
+            if entry.stamp.directory, try stamp(stagedName) != roots[root] {
+                throw DeliveryError(String(localized: "校验后副本已改变，未交付 · \(entry.path)"))
+            }
+            for e in items[first[root]..<first[root + 1]] {
+                try Task.checkCancellation()
+                if e.stamp.directory {
+                    if root >= publication.committed {
+                        try checkTree(staging.path(e), children[e.path] ?? [])
+                    }
+                } else {
+                    try io.recheck(e, path: staging.path(e), expected: stamps[position])
+                    position += 1
+                }
+            }
+            if plan.target.requiresContainer || root < publication.committed { continue }
+            guard root == publication.committed else { throw DeliveryError(String(localized: "任务顺序异常。")) }
+            if root >= done {
                 let rc: Int32
                 if plan.target.identity.hasPrefix("ntfs:") && StagingName.recognizes(stagedName) {
-                    // The active signed driver signalled support in the live receipt.
-                    // It enforces no-replace under the same lock as the actual move.
+                    // The signed driver enforces no-replace under the rename lock.
                     rc = renameat(targetFD, stagedName, targetFD, entry.path)
                 } else {
                     rc = renameatx_np(targetFD, stagedName, targetFD, entry.path, UInt32(RENAME_EXCL))
                 }
                 guard rc == 0 else { throw DeliveryError.posix(entry.path) }
-                try publication.record()
+                guard try stamp(entry.path) == roots[root] else {
+                    throw DeliveryError(String(localized: "交付时副本发生变化，请检查目标文件 · \(entry.path)"))
+                }
+            }
+            try publication.record()
+        }
+        if plan.target.requiresContainer {
+            try checkTree(".", Set(plan.roots + (containerDelivered ? [] : [marker])))
+            guard try FileStamp.read(plan.outputDirectory).inode == container else {
+                throw DeliveryError(String(localized: "无法确认传输目录。"))
+            }
+            if !containerDelivered && unlinkat(targetFD, marker, 0) != 0 {
+                throw DeliveryError.posix(marker)
             }
         }
         var saved: Bool?

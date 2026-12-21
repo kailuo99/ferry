@@ -6,13 +6,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "轻渡 NTFS"
+            "value": "轻渡"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ferry NTFS"
+            "value": "Ferry"
           }
         }
       }
@@ -22,13 +22,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "轻渡 NTFS"
+            "value": "轻渡"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ferry NTFS"
+            "value": "Ferry"
           }
         }
       }
@@ -86,13 +86,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用于在你选择的移动磁盘上复制并校验文件。"
+            "value": "用于在你选择的移动磁盘上复制、校验文件和测速。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ferry copies and verifies files on the removable drives you choose."
+            "value": "Ferry copies and verifies files and measures speed on removable drives you choose."
           }
         }
       }

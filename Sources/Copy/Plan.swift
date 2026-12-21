@@ -89,7 +89,7 @@ enum Windows {
     }
 
     /// Both common macOS byte limits and the Windows UTF-16 component limit are respected.
-    static func fitted(_ name: String, suffix: String, limit: Int) -> String {
+    static func fitted(_ name: String, suffix: String, limit: Int, portable: Bool = true) -> String {
         let maxUnits = max(24, min(255, limit))
         if suffix.isEmpty && name.utf8.count <= 255 && name.utf16.count <= maxUnits { return name }
         let ext = (name as NSString).pathExtension
@@ -98,25 +98,28 @@ enum Windows {
         while !stem.isEmpty
             && (stem.utf8.count + tail.utf8.count > 255 || stem.utf16.count + tail.utf16.count > maxUnits)
         { stem.removeLast() }
-        return legal((stem.isEmpty ? "_" : stem) + tail)
+        let result = (stem.isEmpty ? "_" : stem) + tail
+        return portable ? legal(result) : result
     }
 
     struct Scope {
         var taken: Set<String>
         private var next: [String: Int] = [:]
-        init(_ existing: [String] = []) {
+        private let portable: Bool
+        init(_ existing: [String] = [], portable: Bool = true) {
+            self.portable = portable
             taken = Set(minimumCapacity: existing.count)
-            for name in existing { taken.insert(Windows.key(Windows.legal(name))) }
+            for name in existing { taken.insert(Windows.key(portable ? Windows.legal(name) : name)) }
         }
 
         mutating func allocate(_ original: String, budget: Int) -> String {
-            let safe = Windows.legal(original)
-            let base = Windows.fitted(safe, suffix: "", limit: budget)
+            let safe = portable ? Windows.legal(original) : original
+            let base = portable ? Windows.fitted(safe, suffix: "", limit: budget) : safe
             let key = Windows.key(base)
             if taken.insert(key).inserted { return base }
             var index = next[key] ?? 2
             while true {
-                let trial = Windows.fitted(safe, suffix: " (\(index))", limit: budget)
+                let trial = Windows.fitted(safe, suffix: " (\(index))", limit: portable ? budget : 255, portable: portable)
                 index += 1
                 if taken.insert(Windows.key(trial)).inserted {
                     next[key] = index
@@ -164,7 +167,7 @@ struct TransferPlan: Codable, Sendable, Identifiable {
             self.folder = 0
             self.requiresContainer = false
         }
-        init(_ destination: URL) throws {
+        init(_ destination: URL, detect: (String, fsid_t) -> Void = { _, _ in }) throws {
             let resolved = try canonical(destination)
             let stamp = try FileStamp.read(resolved)
             guard stamp.directory else { throw DeliveryError(String(localized: "请选择目标文件夹。")) }
@@ -178,6 +181,7 @@ struct TransferPlan: Codable, Sendable, Identifiable {
             let kind = withUnsafeBytes(of: fs.f_fstypename) {
                 String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self)
             }
+            detect(kind, fs.f_fsid)
             requiresContainer = kind != "qdntfs" && !hasExclusiveRename(resolved)
             if kind == "qdntfs" {
                 let bsd = String(device.split(separator: "/").last ?? "")
@@ -278,18 +282,25 @@ struct TransferPlan: Codable, Sendable, Identifiable {
     }
 
     static func prepare(
-        _ input: [URL], to destination: URL?,
+        _ input: [URL], to destination: URL?, preferMacNames: Bool = false,
+        expectedTarget: Target? = nil,
         cancelled: () -> Bool = { false }
     ) throws -> TransferPlan {
         guard !input.isEmpty else { throw DeliveryError(String(localized: "请选择文件或文件夹。")) }
         let fm = FileManager.default
-        let target = try destination.map { try Target($0) } ?? Target.preview
+        var kind = ""
+        let target = try destination.map { try Target($0, detect: { name, _ in kind = name }) } ?? Target.preview
+        if let expectedTarget, target != expectedTarget {
+            throw DeliveryError(String(localized: "目标磁盘已改变，请重新选择。"))
+        }
+        let portable = !preferMacNames || (kind != "apfs" && kind != "hfs")
         let volume = try destination?.resourceValues(forKeys: [.volumeURLKey]).volume
         let prefix = target.url.pathComponents.dropFirst(volume?.pathComponents.count ?? 1)
         let base = 3 + prefix.reduce(0) { $0 + $1.utf16.count + 1 } + (target.requiresContainer ? 16 : 0)
         var rootScope = Windows.Scope(
             target.requiresContainer
-                ? [] : try destination.map { _ in try fm.contentsOfDirectory(atPath: target.url.path) } ?? [])
+                ? [] : try destination.map { _ in try fm.contentsOfDirectory(atPath: target.url.path) } ?? [],
+            portable: portable)
         var entries: [Item] = []
         var flagged: [Int] = []
         var roots: [String] = []
@@ -302,19 +313,20 @@ struct TransferPlan: Codable, Sendable, Identifiable {
         {
             if cancelled() { throw CancellationError() }
             let stamp = try measured ?? FileStamp.read(original)
-            let length = base + path.utf16.count
+            let length = portable ? base + path.utf16.count : 0
             if renamed || length >= 260 { flagged.append(entries.count) }
             entries.append(
                 Item(
                     source: original, stamp: stamp, root: index, path: path,
                     longPath: length >= 260))
             if !stamp.directory {
+                try checkSize(stamp.size, on: kind, path: path)
                 guard stamp.size <= Int64.max - bytes else { throw DeliveryError(String(localized: "文件总大小超出支持范围。")) }
                 files += 1
                 bytes += stamp.size
                 return
             }
-            var scope = Windows.Scope()
+            var scope = Windows.Scope(portable: portable)
             var children = try DirectoryEntry.read(original, cancelled: cancelled)
             children.sort {
                 $0.name.utf8.lexicographicallyPrecedes($1.name.utf8)
@@ -335,18 +347,34 @@ struct TransferPlan: Codable, Sendable, Identifiable {
                     index: index, measured: child.stamp)
             }
         }
+        // Finder often hands us thousands of siblings. Once a parent has
+        // been resolved, an exact byte match can skip repeated realpath calls.
+        // lstat still rejects links, and the actual copy opens O_NOFOLLOW_ANY.
+        var resolvedParent: Substring?
         for source in input {
-            let url = try canonical(source)
-            let stamp = try FileStamp.read(url)
-            guard !url.lastPathComponent.isEmpty, url.path != "/" else { throw DeliveryError(String(localized: "请选具体文件或文件夹。")) }
+            if cancelled() { throw CancellationError() }
+            let path = source.path
+            let url: URL
+            if let parent = resolvedParent, source.isFileURL,
+               let slash = path.utf8.lastIndex(of: UInt8(ascii: "/")), path[..<slash].utf8.elementsEqual(parent.utf8),
+               !path.hasSuffix("/."), !path.hasSuffix("/.."), !path.hasSuffix("/") {
+                url = source
+            } else {
+                url = try canonical(source)
+                let resolved = url.path
+                resolvedParent = resolved.utf8.lastIndex(of: UInt8(ascii: "/")).map { resolved[..<$0] }
+            }
+            let sourcePath = url.path, name = url.lastPathComponent
+            let stamp = try FileStamp.read(sourcePath)
+            guard !name.isEmpty, sourcePath != "/" else { throw DeliveryError(String(localized: "请选具体文件或文件夹。")) }
             if destination != nil, stamp.directory {
                 var relationship = FileManager.URLRelationship.other
                 try fm.getRelationship(&relationship, ofDirectoryAt: url, toItemAt: target.url)
                 guard relationship == .other else { throw DeliveryError(String(localized: "目标位置不能放在源文件夹里。")) }
             }
-            let rootName = rootScope.allocate(url.lastPathComponent, budget: 259 - base)
+            let rootName = rootScope.allocate(name, budget: 259 - base)
             try add(
-                url.path, path: rootName, renamed: url.lastPathComponent != rootName,
+                sourcePath, path: rootName, renamed: name != rootName,
                 index: roots.count, measured: stamp)
             roots.append(rootName)
         }
@@ -360,6 +388,12 @@ struct TransferPlan: Codable, Sendable, Identifiable {
             id: UUID(), target: target, roots: roots, items: entries, bytes: bytes, files: files,
             ignored: ignored, flagged: flagged,
             englishContainer: target.requiresContainer && Bundle.main.preferredLocalizations.first == "en" ? true : nil)
+    }
+
+    static func checkSize(_ size: Int64, on kind: String, path: String) throws {
+        if kind == "msdos" && size > Int64(UInt32.max) {
+            throw DeliveryError(String(localized: "FAT 单个文件必须小于 4 GiB，请换用其他格式的磁盘 · \(path)"))
+        }
     }
 }
 
