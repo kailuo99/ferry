@@ -9,12 +9,10 @@
 <p align="center">在访达里读写 NTFS 硬盘。把文件拖进轻渡，复制后逐个读回校验。</p>
 
 <p align="center">
-  <strong><a href="https://github.com/kailuo99/ferry/releases/latest">下载最新版</a></strong> ·
-  <a href="https://github.com/kailuo99/ferry/releases">历史版本</a>
+  <strong><a href="https://github.com/kailuo99/ferry/releases/latest">下载最新版本</a>　｜　<a href="https://github.com/kailuo99/ferry/releases">历史版本</a>　｜　<a href="https://ferry.yergoo.com/">官方网站</a></strong>
 </p>
 
 <p align="center">
-  <a href="https://ferry.yergoo.com/?lang=zh">官网</a> ·
   <a href="https://ferry.yergoo.com/?lang=zh#guide">使用指南</a> ·
   <a href="https://ferry.yergoo.com/?lang=zh#performance">性能实测</a> ·
   <a href="https://ferry.yergoo.com/?lang=zh#faq">常见问题</a> ·

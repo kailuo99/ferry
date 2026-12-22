@@ -9,12 +9,10 @@
 <p align="center">Read and write NTFS drives in Finder. Drop files into Ferry to verify each copy after writing.</p>
 
 <p align="center">
-  <strong><a href="https://github.com/kailuo99/ferry/releases/latest">Download latest</a></strong> ·
-  <a href="https://github.com/kailuo99/ferry/releases">All releases</a>
+  <strong><a href="https://github.com/kailuo99/ferry/releases/latest">Download latest release</a>　｜　<a href="https://github.com/kailuo99/ferry/releases">Previous releases</a>　｜　<a href="https://ferry.yergoo.com/">Official website</a></strong>
 </p>
 
 <p align="center">
-  <a href="https://ferry.yergoo.com/?lang=en">Website</a> ·
   <a href="https://ferry.yergoo.com/?lang=en#guide">Guide</a> ·
   <a href="https://ferry.yergoo.com/?lang=en#performance">Benchmarks</a> ·
   <a href="https://ferry.yergoo.com/?lang=en#faq">FAQ</a> ·
