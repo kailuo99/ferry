@@ -62,6 +62,14 @@ struct FerryApp: App {
                 Button("刷新磁盘") { hub.refresh() }.keyboardShortcut("r")
             }
         }
+        #if !FERRY_APP_STORE && !DEBUG
+        Window("检查更新", id: "updates") {
+            ReleaseUpdateView()
+        }
+        .windowResizability(.contentSize)
+        .restorationBehavior(.disabled)
+        .defaultLaunchBehavior(.suppressed)
+        #endif
         MenuBarExtra {
             QuickMenu(hub: hub)
         } label: {
@@ -99,6 +107,9 @@ struct QuickMenu: View {
             Button("暂停传输", action: hub.pause)
         }
         Button("打开轻渡", action: present)
+        #if !FERRY_APP_STORE && !DEBUG
+        CheckForUpdatesButton()
+        #endif
         Button("退出轻渡") { NSApp.terminate(nil) }.keyboardShortcut("q").disabled(hub.busy)
     }
 }

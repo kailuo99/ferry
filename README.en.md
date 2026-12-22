@@ -9,6 +9,11 @@
 <p align="center">Read and write NTFS drives in Finder. Drop files into Ferry to verify each copy after writing.</p>
 
 <p align="center">
+  <strong><a href="https://github.com/kailuo99/ferry/releases/latest">Download latest</a></strong> ·
+  <a href="https://github.com/kailuo99/ferry/releases">All releases</a>
+</p>
+
+<p align="center">
   <a href="https://ferry.yergoo.com/?lang=en">Website</a> ·
   <a href="https://ferry.yergoo.com/?lang=en#guide">Guide</a> ·
   <a href="https://ferry.yergoo.com/?lang=en#performance">Benchmarks</a> ·
@@ -27,7 +32,11 @@ Ferry lives in the Mac menu bar. Check free space, access permissions and drive 
 
 **Requirements** · A Mac with Apple silicon running macOS 26.0 or later. The interface is available in Simplified Chinese and English.
 
-**Installation** · The Mac App Store build is 1.0 (20). The default source build is 0.1.0 (19). Once Ferry is available in your region, search for “Ferry - Disk Manager” or “轻渡 - 磁盘管理助手” in the Mac App Store to install and update it. You can also [build from source](#build-and-sign).
+**GitHub edition** · Download the app ending in `-arm64.zip` from [Releases](https://github.com/kailuo99/ferry/releases/latest). Unzip it and drag `Ferry.app` into Applications. If a DMG is available, you can also drag Ferry from the disk image. You can also [build from source](#build-and-sign).
+
+**Updates** · Choose **Check for Updates…** from the gear menu or the menu bar. Ferry contacts GitHub for the latest stable release only when you ask. It sends no drive details or file paths. Select **Download Update** to download the installer in your browser. Finish transfers, safely eject drives mounted by Ferry and quit the app before replacing it.
+
+**Mac App Store edition** · Once available in your region, search for “Ferry - Disk Manager” in the Mac App Store. The App Store handles updates for this edition.
 
 ## Getting started
 

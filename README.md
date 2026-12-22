@@ -9,6 +9,11 @@
 <p align="center">在访达里读写 NTFS 硬盘。把文件拖进轻渡，复制后逐个读回校验。</p>
 
 <p align="center">
+  <strong><a href="https://github.com/kailuo99/ferry/releases/latest">下载最新版</a></strong> ·
+  <a href="https://github.com/kailuo99/ferry/releases">历史版本</a>
+</p>
+
+<p align="center">
   <a href="https://ferry.yergoo.com/?lang=zh">官网</a> ·
   <a href="https://ferry.yergoo.com/?lang=zh#guide">使用指南</a> ·
   <a href="https://ferry.yergoo.com/?lang=zh#performance">性能实测</a> ·
@@ -27,7 +32,11 @@
 
 **系统要求**　搭载 Apple 芯片的 Mac，macOS 26.0 或更高版本。界面支持简体中文和英文。
 
-**安装**　商店版为 1.0（构建 20），默认源码构建为 0.1.0（构建 19）。在你所在的地区上架后，可在 Mac App Store 搜索「轻渡 - 磁盘管理助手」或「Ferry - Disk Manager」安装和更新。也可直接[从源码构建](#构建与签名)。
+**GitHub 版**　从 [Releases](https://github.com/kailuo99/ferry/releases/latest) 下载文件名以 `-arm64.zip` 结尾的应用包，解压后将 `Ferry.app` 拖入「应用程序」。如有 DMG，也可以打开镜像后拖入安装。如需自行编译，请看[构建与签名](#构建与签名)。
+
+**检查更新**　在齿轮菜单或菜单栏选「检查更新…」。轻渡仅在你发起检查时向 GitHub 查询正式版，不发送磁盘信息或文件路径。有新版时，点「下载更新」即可在浏览器中下载安装包。替换旧版前，请先结束传输、安全弹出轻渡挂载的磁盘并退出轻渡。
+
+**Mac App Store 版**　在你所在的地区上架后，可搜索「轻渡 - 磁盘管理助手」安装。商店版由 App Store 更新。
 
 ## 第一次使用
 

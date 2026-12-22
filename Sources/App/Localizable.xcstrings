@@ -1,6 +1,230 @@
 {
   "sourceLanguage": "zh-Hans",
   "strings": {
+    "检查更新…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查更新…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check for Updates…"
+          }
+        }
+      }
+    },
+    "检查更新": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查更新"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check for Updates"
+          }
+        }
+      }
+    },
+    "当前版本 %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前版本 %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installed version %@"
+          }
+        }
+      }
+    },
+    "正在检查 GitHub 上的最新版本…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在检查 GitHub 上的最新版本…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking GitHub for updates…"
+          }
+        }
+      }
+    },
+    "没有可用的新版本。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有可用的新版本。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No newer version is available."
+          }
+        }
+      }
+    },
+    "GitHub 上暂时没有可用的正式版。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub 上暂时没有可用的正式版。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No stable release is available on GitHub yet."
+          }
+        }
+      }
+    },
+    "GitHub 暂时限制了更新请求，请稍后再试。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub 暂时限制了更新请求，请稍后再试。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub is limiting update requests. Try again later."
+          }
+        }
+      }
+    },
+    "无法获取版本信息。请检查网络连接，或前往 GitHub 查看。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法获取版本信息。请检查网络连接，或前往 GitHub 查看。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t check for updates. Check your connection or visit GitHub."
+          }
+        }
+      }
+    },
+    "发现新版本 %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发现新版本 %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ferry %@ is available"
+          }
+        }
+      }
+    },
+    "安装前请先结束传输，安全弹出轻渡挂载的磁盘并退出轻渡。将新版拖入“应用程序”替换旧版。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装前请先结束传输，安全弹出轻渡挂载的磁盘并退出轻渡。将新版拖入“应用程序”替换旧版。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish transfers, safely eject drives mounted by Ferry, then quit Ferry. Drag the new app into Applications to replace the old version."
+          }
+        }
+      }
+    },
+    "暂未找到适用的安装包，请查看发布页。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂未找到适用的安装包，请查看发布页。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No compatible download was found. Check the release page."
+          }
+        }
+      }
+    },
+    "查看发布页": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看发布页"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View Releases"
+          }
+        }
+      }
+    },
+    "下载更新 (%@)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下载更新 (%@)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download Update (%@)"
+          }
+        }
+      }
+    },
+    "重新检查": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新检查"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check Again"
+          }
+        }
+      }
+    },
     "请选择“%@”以允许轻渡访问此位置。": {
       "localizations": {
         "zh-Hans": {

@@ -219,6 +219,8 @@ struct Dashboard: View {
                 NSWorkspace.shared.activateFileViewerSelecting([file])
             }
         }
+        #elseif !DEBUG
+        CheckForUpdatesButton()
         #endif
         Button("关于轻渡") { about = true }
         Divider()
